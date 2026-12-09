@@ -48,7 +48,16 @@ def secs(value) -> str:
         return f"{v * 1e6:.0f} µs"
     if v < 1:
         return f"{v * 1e3:.1f} ms"
-    return f"{v:.2f} s"
+    if v < 120:
+        return f"{v:.1f} s"
+    if v < 7200:
+        return f"{v / 60:.0f} minutes"
+    return f"{v / 3600:.1f} hours"
+
+
+def times(value) -> str:
+    v = float(value)
+    return f"{v:,.0f}×" if v >= 100 else f"{v:.1f}×"
 
 
 def md_table(headers: list[str], rows: list[list[str]], align: str = "") -> str:
@@ -78,46 +87,80 @@ def block_snapshot(s: dict) -> str:
     return head + md_table(["measure", "value"], rows, "lr")
 
 
+def big(value) -> str:
+    """Exact with separators below 10^12, otherwise 'about 1.2 × 10^29'."""
+    v = int(value)
+    if abs(v) < 10**12:
+        return f"{v:,}"
+    exponent = len(str(abs(v))) - 1
+    return f"about {abs(v) / 10**exponent:.1f} × 10^{exponent}"
+
+
 def block_findings(s: dict, b: dict) -> str:
-    dc = s["double_counting"]
+    tc = s["tree_counting"]
     ld = s["license_drift"]
+    g = s["graph"]
     r = s["reach"]
     b1 = b["B1_queries"]
     b3 = b["B3_ranking"]
-    top = s["top_roots"][:10]
+    worst = tc["worst_over"][0]
     lines = []
     lines.append(
-        f"**1. Counting lineage as a tree is wrong for {pct(dc['share_overcounted'])} of models with children.** "
-        f"A one-pass sum over children (the method this project's pre-proposal planned) counts derivation *paths*. "
-        f"It over-states the reach of {n(dc['models_overcounted'])} of {n(dc['models_compared'])} models, "
-        f"including {dc['overcounted_among_top_20_roots']} of the 20 largest root families; "
-        f"summed over all models it reports {n(dc['sum_tree_counts'])} where the true total is {n(dc['sum_true_reach'])}.")
+        f"**1. Counting lineage as a tree is wrong, sometimes astronomically.** The one-pass sum over children that "
+        f"this project's pre-proposal planned counts derivation *paths*, not models. It is wrong for "
+        f"{n(tc['models_wrong'])} of the {n(tc['models_compared'])} models with children ({pct(tc['share_wrong'])}), "
+        f"including {tc['wrong_among_top_20_roots']} of the 20 largest root families. "
+        f"Chains of merges multiply paths: for `{worst['model']}` it reports {big(worst['tree_count'])} "
+        f"descendants where the true number is {n(worst['distinct_reach'])}. It also fails the other way: "
+        f"{n(tc['models_undercounted'])} models are under-counted because {n(g['cycles'])} cycles in the declared "
+        f"metadata ({n(g['models_in_or_after_cycles'])} models) cannot be ordered, so it silently treats them as "
+        f"leaves. BFS with a visited set counts every model once and stops on cycles.")
     lines.append("")
+    top = s["top_roots"][:10]
     lines.append(md_table(
         ["root model", "distinct reach (BFS)", "tree-style count", "license"],
-        [[f"`{t['model']}`", n(t["distinct_reach"]), n(t["tree_count"]) if t["tree_count"] is not None else "cycle",
-          t["license"] or ""] for t in top], "lrrl"))
+        [[f"`{t['model']}`", n(t["distinct_reach"]),
+          big(t["tree_count"]) if t["tree_count"] is not None else "cycle", t["license"] or ""] for t in top],
+        "lrrl"))
     lines.append("")
     if ld.get("share_permissive_of_declared") is not None:
+        lic = [row for row in load_csv("license_by_root_license.csv")
+               if float(row["permissive_share_of_declared"]) > 0][:6]
         lines.append(
-            f"**2. License drift is common.** Across {n(ld['restricted_roots_with_descendants'])} root models whose "
-            f"license is a vendor, non-commercial or copyleft license, {n(ld['declare_permissive'])} of the "
-            f"{n(ld['descendants_declaring_a_license'])} descendants that declare a license "
-            f"({pct(ld['share_permissive_of_declared'])}) declare a permissive one instead "
-            f"(counted once per root). This compares metadata; it is not a legal finding.")
+            f"**2. Derivatives often relabel a restricted license as a permissive one.** Across "
+            f"{n(ld['restricted_roots_with_descendants'])} root models with a vendor, non-commercial or copyleft "
+            f"license, {n(ld['declare_permissive'])} of the {n(ld['descendants_declaring_a_license'])} descendants "
+            f"that declare any license ({pct(ld['share_permissive_of_declared'])}) declare a permissive one such as "
+            f"Apache-2.0 or MIT instead. This compares metadata (counted once per root); it is not a legal finding.")
         lines.append("")
+        lines.append(md_table(
+            ["root license", "roots", "descendants", "declare a license", "declare permissive", "share"],
+            [[f"`{row['root_license']}`", n(row["roots"]), n(row["descendants"]),
+              n(int(row["descendants"]) - int(row["no_license"])), n(row["permissive_from_restricted"]),
+              pct(row["permissive_share_of_declared"])] for row in lic], "lrrrrr"))
+        lines.append("")
+    gen = {int(k): v for k, v in g["generation_histogram"].items()}
+    total = sum(gen.values())
     lines.append(
-        f"**3. The indexed graph is what makes the questions answerable at this scale.** One BFS per model ranks "
-        f"all {n(b3['models_ranked'])} models with children in {secs(b3['graph_seconds_all'])}. "
-        + (f"The flat table finished {n(b3['flat_models_finished'])} of them in its {secs(b3['flat_budget_seconds'])} "
-           f"budget (a linear extrapolation puts the full ranking at about "
-           f"{secs(b3['flat_seconds_all_estimated_by_linear_extrapolation'])})."
-           if not b3["flat_finished_all"] else
-           f"The flat table needed {secs(b3['flat_seconds_used'])}.")
-        + f" Per query, the median speed-up was {b1['median_speedup']}× over {b1['n']} sampled queries, with "
-          f"identical answers every time. The total work of ranking everything equals the number of "
-          f"(ancestor, descendant) pairs: {n(r['closure_pairs'])}, about {r['closure_pairs_per_model']} per model, "
-          f"because lineage chains are shallow.")
+        f"**3. The family tree is wide and shallow, with a few extreme chains.** {pct(gen.get(1, 0) / total)} of models "
+        f"are one hop from a root, and there are {n(r['closure_pairs'])} ancestor–descendant pairs in all "
+        f"({r['closure_pairs_per_model']} per model). The longest declared chain, though, is "
+        f"{g['longest_chain_hops']} hops, starting at `{g['longest_chain'][0]}`: "
+        f"{g['longest_chain_relations'].get('merge', 0)} of its links are merges, and "
+        f"{g['longest_chain_top_owner'][1]} of its models come from one account, a long series of iterative merges. "
+        f"{n(g['placeholders'])} parent ids are declared but no longer listed; the most-referenced is "
+        f"`{s['top_unlisted_parents'][0][0]}`, named as a parent by {n(s['top_unlisted_parents'][0][1])} models.")
+    lines.append("")
+    est = b3.get("flat_seconds_all_estimated_by_linear_extrapolation")
+    lines.append(
+        f"**4. The indexed graph is what makes these questions answerable.** One BFS per model ranks all "
+        f"{n(b3['models_ranked'])} models with children in {secs(b3['graph_seconds_all'])}. "
+        + (f"The flat table finished {n(b3['flat_models_finished'])} of them in a {secs(b3['flat_budget_seconds'])} "
+           f"budget; a linear extrapolation puts the full ranking at about {secs(est)}. "
+           if not b3["flat_finished_all"] else f"The flat table needed {secs(b3['flat_seconds_used'])}. ")
+        + f"Per query, the median speed-up over {b1['n']} sampled queries was {times(b1['median_speedup'])} "
+          f"(range {times(b1['min_speedup'])} to {times(b1['max_speedup'])}), "
+          f"with identical answers every time.")
     return "\n".join(lines)
 
 
@@ -126,7 +169,8 @@ def block_evidence(s: dict, b: dict) -> str:
     sc = load_csv("benchmark_scaling.csv")
     q.sort(key=lambda r: int(r["distinct_reach"]))
     picks = [q[0], q[len(q) // 4], q[len(q) // 2], q[3 * len(q) // 4], q[-1]] if len(q) >= 5 else q
-    lines = [f"Measured with `scripts/benchmark.py` on {b['machine']['platform']}, Python {b['machine']['python']} "
+    lines = [f"Measured with `scripts/benchmark.py` on {b['machine']['platform']} ({b['machine']['cpu_count']} CPUs), "
+             f"Python {b['machine']['python']}, single-threaded "
              f"(results/benchmark.json, results/benchmark_queries.csv).", ""]
     lines.append(md_table(
         ["query model", "distinct reach", "hops", "graph BFS", "flat table", "edges examined (graph / flat)"],
@@ -149,7 +193,7 @@ def block_evidence(s: dict, b: dict) -> str:
     lines.append(
         f"Ranking every model with children (B3): graph {secs(b3['graph_seconds_all'])} for "
         f"{n(b3['models_ranked'])} BFS runs; tree-style count {secs(b3['tree_style_seconds_all'])} (fast, but wrong "
-        f"for {n(s['double_counting']['models_overcounted'])} models); flat table "
+        f"for {n(s['tree_counting']['models_wrong'])} models); flat table "
         + (f"{n(b3['flat_models_finished'])} models in {secs(b3['flat_seconds_used'])} before its budget ran out "
            f"(about {secs(b3['flat_seconds_all_estimated_by_linear_extrapolation'])} for all, by linear extrapolation)."
            if not b3["flat_finished_all"] else f"{secs(b3['flat_seconds_used'])}."))

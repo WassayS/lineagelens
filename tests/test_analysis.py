@@ -14,8 +14,8 @@ def test_leaderboard_ranks_by_distinct_reach_and_reports_overcount(fixture_graph
     assert [r.model_id for r in rows] == [
         "meta-llama/Llama-3.1-8B", "meta-llama/Llama-3.1-8B-Instruct", "cyc/a"]
     top = rows[0]
-    assert (top.distinct_reach, top.tree_count, top.inflation, top.direct_children) == (8, 10, 2, 3)
-    assert rows[2].tree_count is None and rows[2].inflation is None  # cyclic metadata: no tree count
+    assert (top.distinct_reach, top.tree_count, top.count_error, top.direct_children) == (8, 10, 2, 3)
+    assert rows[2].tree_count is None and rows[2].count_error is None  # cyclic metadata: no tree count
 
 
 def test_leaderboard_excludes_placeholders_and_can_restrict_to_roots(fixture_graph):
@@ -29,10 +29,20 @@ def test_inflation_summary(fixture_graph):
     s = analysis.inflation_summary(fixture_graph.reach_all(), tree_style_counts(fixture_graph), worst=5)
     # The base and the instruct model each reach the merge (and its GGUF) along two paths;
     # the chat fine-tune reaches them along one path only, so it is not inflated.
-    assert s.inflated == 2
-    assert s.worst[0][0] == "meta-llama/llama-3.1-8b"
+    assert (s.overcounted, s.undercounted) == (2, 0)
+    assert s.worst_over[0][0] == "meta-llama/llama-3.1-8b"
     assert s.total_tree - s.total_true == 2 + 2
-    assert 0 < s.share_inflated < 1
+    assert 0 < s.share_wrong < 1
+
+
+def test_tree_count_undercounts_when_a_child_sits_below_a_cycle():
+    # r -> a -> x -> d, and x also has a parent y that is in a cycle y <-> z.
+    # a can be ordered, x cannot, so the tree-style pass treats x as a leaf.
+    g = make_graph([("r", "a"), ("a", "x"), ("x", "d"), ("y", "x"), ("y", "z"), ("z", "y")])
+    tree = tree_style_counts(g)
+    assert g.reach("a") == 2 and tree["a"] == 1
+    s = analysis.inflation_summary(g.reach_all(), tree)
+    assert s.undercounted == 2 and s.worst_under[0][0] in {"a", "r"}
 
 
 @pytest.mark.parametrize("root,child,expected", [

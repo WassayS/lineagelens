@@ -88,11 +88,18 @@ def test_k_hop_and_full_descendants_match_oracle_on_sample(snapshot, oracle_adja
             assert graph.descendants(key, max_hops=k) == oracle_bfs(oracle_adjacency, key, k), (key, k)
 
 
-def test_distinct_reach_never_exceeds_and_tree_count_never_undershoots(snapshot):
+def test_tree_count_errors_are_explained_by_merges_and_cycles(snapshot):
+    """The alternative's errors on real data have exactly the two causes SPEC.md names.
+
+    Where a model's descendants can all be ordered, the tree-style count can
+    only over-count (it counts paths); wherever it under-counts, some
+    descendant sits in or below a cycle in the declared metadata.
+    """
     graph, _ = snapshot
     reach = graph.reach_all()
     tree = tree_style_counts(graph)
+    _, blocked = graph.topological_order()
     for key, r in reach.items():
         assert r <= len(graph) - 1
-        if key in tree:
-            assert tree[key] >= r
+        if key in tree and tree[key] < r:
+            assert any(d in blocked for d in graph.descendants(key)), key

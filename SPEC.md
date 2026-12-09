@@ -55,7 +55,18 @@ LineageLens is a lineage graph of open AI models on the Hugging Face Hub. This f
 | Terms | Public metadata from the Hugging Face Hub; see the Hub terms of service. Only metadata is stored, no model weights or card text. |
 
 <!-- generated:spec-snapshot -->
-*(Filled in by `scripts/make_report.py` once a real snapshot has been built.)*
+Snapshot crawled from `https://huggingface.co/api/models` between 2026-12-09T04:30:53Z and 2026-12-09T05:04:32Z (3,312 pages). Scope: every model on the Hub listing that declares a base model or is declared as one.
+
+| measure | value |
+| --- | ---: |
+| Hub models crawled | 3,311,815 |
+| listed models with declared lineage (in the graph) | 1,013,702 |
+| lineage edges | 1,005,255 |
+| root models (no parent, at least one child) | 43,237 |
+| models with two or more parents (merges) | 17,157 |
+| unlisted parent ids kept as placeholders | 5,331 |
+| cycles in declared metadata | 11 |
+| longest derivation chain | 151 hops |
 <!-- /generated:spec-snapshot -->
 
 ### 2.2 Fields used
@@ -87,7 +98,24 @@ Implemented in `lineagelens/ingest.py`; each rule is counted in the snapshot's `
 8. **Licenses.** The first `license:` tag is kept, lower-cased. License families: *permissive* (apache-2.0, mit, bsd-*, cc-by-*, …), *copyleft* (gpl, agpl, lgpl, mpl, cc-by-sa, …), *non-commercial* (any `-nc`), *other* (the Hub's literal `other`/`unknown`), and *vendor* for every other id (llama*, gemma, *openrail*, …). Vendor, non-commercial and copyleft count as *restricted*.
 
 <!-- generated:cleaning -->
-*(Filled in by `scripts/make_report.py` once a real snapshot has been built.)*
+| cleaning step | count |
+| --- | ---: |
+| rows read from the crawl | 3,311,826 |
+| rule 2: duplicate rows dropped (model listed twice) | 11 |
+| rows without a usable id | 0 |
+| rule 3: self-references dropped | 2,189 |
+| rule 4: parents declared with two different explicit relations | 684 |
+| rule 8: models with several license tags (first kept) | 536 |
+| declared parent links | 1,005,728 |
+|   matched a listed id exactly | 981,393 |
+|   rule 1: matched only case-insensitively | 2,396 |
+|   rule 5: legacy bare id resolved to a canonical namespace | 476 |
+|   rule 5: legacy bare id matched several namespaces (not resolved) | 0 |
+|   rule 6: parent not listed (kept as placeholder) | 21,463 |
+| distinct unlisted parent ids | 5,331 |
+| rule 7: listed models with no lineage (not stored) | 2,298,113 |
+| models in the graph (listed + placeholders) | 1,019,033 |
+| edges in the graph | 1,005,255 |
 <!-- /generated:cleaning -->
 
 ### 2.5 Snapshot format
@@ -117,13 +145,15 @@ The data arrives as a flat list of (parent, child, relation) rows, so the straig
 
 ### 3.3 Why the choice matters
 
-**Correctness: tree-style counting counts paths, not models.** By induction on the topological order, count(v) = Σ_d π(v, d), where π(v, d) is the number of distinct derivation chains from v to d. True reach is the number of d with π(v, d) ≥ 1. So the tree count is always ≥ the true reach, and equal exactly when no descendant is reachable along two different chains. A single merge inside a family breaks it.
+**Correctness: tree-style counting counts paths, not models.** By induction on the topological order, count(v) = Σ_d π(v, d), where π(v, d) is the number of distinct derivation chains from v to d. True reach is the number of d with π(v, d) ≥ 1. So on an acyclic family the tree count is always ≥ the true reach, and equal exactly when no descendant is reachable along two different chains. A single merge inside a family breaks it, and a *chain* of merges (merging merges of merges, which model-merging communities do routinely) multiplies the number of paths at every step. On the real snapshot that drives some counts above 10^29 (section 3.5).
 
-On the 5-model diamond `base → a, base → b, a → m, b → m, m → q`, the true reach of `base` is 4 and the tree count is 6, because m and q are each counted twice. The identity is property-tested on random merge-heavy DAGs (`test_baseline.py::test_tree_count_equals_number_of_paths_not_number_of_models`); the real-data size of the error is in 3.5. On cyclic metadata the tree count cannot be computed at all (the models cannot be ordered), and the naive recursive version never terminates (`test_mutants.py::test_termination_contract_*`).
+On the 5-model diamond `base → a, base → b, a → m, b → m, m → q`, the true reach of `base` is 4 and the tree count is 6, because m and q are each counted twice. The identity is property-tested on random merge-heavy DAGs (`test_baseline.py::test_tree_count_equals_number_of_paths_not_number_of_models`).
+
+**Correctness on cyclic metadata.** The real snapshot contains cycles: models that declare each other as base models. Members of a cycle, and everything below one, cannot be ordered. The tree-style pass therefore leaves them out and silently treats them as leaves, so every ancestor of such a model is *under*-counted. This failure mode was found by running the falsification suite on the real data, not anticipated in the design (`test_analysis.py::test_tree_count_undercounts_when_a_child_sits_below_a_cycle`, `test_falsification.py::test_tree_count_errors_are_explained_by_merges_and_cycles`). A naive recursive count never terminates on a cycle (`test_mutants.py::test_termination_contract_*`). BFS with a visited set has neither problem.
 
 **Performance: the flat table pays for the whole dataset on every hop.** A descendant query on the graph examines only the edges leaving the models it reaches. On the flat table the same query reads every row once per hop, so a model with 3 descendants costs as much as scanning millions of rows several times. That cost compounds when ranking every model.
 
-**Representation: not an adjacency matrix.** With hundreds of thousands of models, a V×V matrix would need on the order of 10^11–10^12 cells to store about one edge per model. Adjacency hash maps store exactly the edges.
+**Representation: not an adjacency matrix.** With about a million models in the graph (section 2.1), a V×V matrix would need about 10^12 cells to store roughly one edge per model. Adjacency hash maps store exactly the edges.
 
 ### 3.4 Complexity under both approaches
 
@@ -137,17 +167,35 @@ V = models, E = edges, R = models reached by a query, E_R = edges leaving them, 
 | `ancestors(m)`, `roots_of(m)` | O(A + edges into them) | O(h · E) |
 | `lineage_path(a, d)` | O(R + E_R) | O(h · E) |
 | `common_ancestors(a, b)` | O(A_a + A_b + their in-edges) | O(h · E) twice |
-| Reach of every model with children (leaderboard) | Σ_v O(R_v + E_Rv) = O(P + Σ_v E_Rv) | flat BFS: Σ_v O(h_v · E); tree count: O(V + E) but **wrong** whenever a family contains a merge |
-| Cycles (Tarjan), topological order (Kahn) | O(V + E) | not available; the tree count cannot order cycle members |
+| Reach of every model with children (leaderboard) | Σ_v O(R_v + E_Rv) = O(P + Σ_v E_Rv) | flat BFS: Σ_v O(h_v · E); tree count: O(V + E) arithmetic steps on numbers that can grow to hundreds of bits, and **wrong** whenever a family contains a merge or reaches a cycle |
+| Cycles (Tarjan), topological order (Kahn) | O(V + E) | not available; the tree count cannot order cycle members and drops them silently |
 | Search ids by substring | O(V) | O(V) |
 | Memory | O(V + E) | O(E) |
 
-The bottleneck for the leaderboard is P, the size of the transitive closure. It stays small because derivation chains are shallow (section 3.5): most models are one or two hops from a root.
+The bottleneck for the leaderboard is P, the size of the transitive closure. It stays small because the tree is wide and shallow (section 3.5): most models are one hop from a root. The few very deep merge chains are where P would grow fastest, and they are also exactly where the tree count explodes.
 
 ### 3.5 Evidence
 
 <!-- generated:evidence -->
-*(Filled in by `scripts/make_report.py` from `results/benchmark.json` once the benchmark has been run on the real snapshot.)*
+Measured with `scripts/benchmark.py` on Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39 (2 CPUs), Python 3.13.18, single-threaded (results/benchmark.json, results/benchmark_queries.csv).
+
+| query model | distinct reach | hops | graph BFS | flat table | edges examined (graph / flat) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ZYao720/WebArbiter-4B-Qwen3` | 1 | 1 | 1 µs | 79.3 ms | 1 / 2,010,510 |
+| `Weni/ZeroShot-3.3.14-Mistral-7b-Multilanguage-3.2.0-merged` | 11 | 1 | 6 µs | 100.8 ms | 11 / 2,010,510 |
+| `kromeurus/L3.1-Aglow-Vulca-v0.1-8B` | 451 | 23 | 158 µs | 1.2 s | 760 / 24,126,120 |
+| `google/gemma-4-31B` | 3,161 | 5 | 925 µs | 367.9 ms | 3,477 / 6,031,530 |
+| `Qwen/Qwen1.5-1.8B` | 30,658 | 3 | 12.2 ms | 200.4 ms | 30,658 / 4,021,020 |
+
+Growing the table with unrelated rows (B2):
+
+| query | table rows | graph BFS | flat table |
+| --- | ---: | ---: | ---: |
+| `lhpku20010120/Omni-Edu-9B` (reach 10) | 68,134 → 1,005,255 | 4 µs → 5 µs | 41.9 ms → 610.3 ms |
+| `kromeurus/L3.1-Aglow-Vulca-v0.1-8B` (reach 451) | 68,134 → 1,005,255 | 121 µs → 141 µs | 229.7 ms → 4.1 s |
+| `Qwen/Qwen3-1.7B` (reach 4,865) | 68,134 → 1,005,255 | 1.3 ms → 1.7 ms | 100.1 ms → 1.4 s |
+
+Ranking every model with children (B3): graph 1.4 s for 97,355 BFS runs; tree-style count 3.3 s (fast, but wrong for 4,046 models); flat table 480 models in 60.0 s before its budget ran out (about 3.4 hours for all, by linear extrapolation).
 <!-- /generated:evidence -->
 
 Operation counts are also asserted in the test suite, so the complexity budget is tested rather than only stated: graph cost is unchanged when 10,000 unrelated edges are added, and the flat table examines exactly E × (hops + 1) rows (`tests/test_complexity.py`).
@@ -160,4 +208,4 @@ Operation counts are also asserted in the test suite, so the complexity budget i
 - for **every** model with children at k = 1;
 - for a fixed random sample of 300 models, the 15 largest families and every parent of a merge child in that sample, at k = 2, 3 and unbounded.
 
-It also checks invariants I1–I5 on the loaded snapshot and that the tree-style count never undershoots the distinct reach. `tests/test_mutants.py` shows the same contract checks reject five plausible broken implementations: depth-limited DFS with a visited set, an off-by-one hop limit, tree-style summing, filtering by relation after traversal, and BFS without a visited set.
+It also checks invariants I1–I5 on the loaded snapshot, and that every case where the tree-style alternative under-counts is explained by a cycle below the model. `tests/test_mutants.py` shows the same contract checks reject five plausible broken implementations: depth-limited DFS with a visited set, an off-by-one hop limit, tree-style summing, filtering by relation after traversal, and BFS without a visited set.

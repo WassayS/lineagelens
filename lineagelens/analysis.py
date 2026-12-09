@@ -16,6 +16,23 @@ from .graph import LineageGraph
 from .model import LicenseFamily, Relation, license_family
 
 
+def format_count(value: int | None) -> str:
+    """Thousands separators, or scientific notation for counts too long to read (>= 10^12).
+
+    Tree-style counts on real data reach 10^29, so they need the short form.
+
+    >>> format_count(12345), format_count(10**29 * 3), format_count(None)
+    ('12,345', '3.0e29', 'n/a')
+    """
+    if value is None:
+        return "n/a"
+    if abs(value) >= 10**12:
+        exponent = len(str(abs(value))) - 1
+        mantissa = abs(value) / 10**exponent
+        return f"{'-' if value < 0 else ''}{mantissa:.1f}e{exponent}"
+    return f"{value:,}"
+
+
 # ---------------------------------------------------------------- leaderboard
 @dataclass(frozen=True)
 class LeaderboardRow:
@@ -29,8 +46,9 @@ class LeaderboardRow:
     license: str | None
 
     @property
-    def inflation(self) -> int | None:
-        """How many models the tree-style count adds on top of the true reach."""
+    def count_error(self) -> int | None:
+        """Tree-style count minus true reach: positive = over-count (merges), negative =
+        under-count (a cycle downstream); None when the model itself cannot be ordered."""
         return None if self.tree_count is None else self.tree_count - self.distinct_reach
 
 
@@ -70,30 +88,45 @@ def cone_composition(graph: LineageGraph, model_id: str) -> Counter[str]:
 
 @dataclass
 class InflationSummary:
-    """Where the tree-style count disagrees with the true distinct reach."""
+    """Where the tree-style count disagrees with the true distinct reach.
+
+    It disagrees in two directions. *Over*-counting: a model reachable along
+    several derivation paths (through a merge) is counted once per path.
+    *Under*-counting: models in, or downstream of, a cycle in the metadata
+    cannot be ordered, so the tree-style pass silently counts them as having
+    no descendants, and every ancestor inherits the shortfall.
+    """
 
     compared: int
-    inflated: int
+    overcounted: int
+    undercounted: int
     total_true: int
     total_tree: int
-    worst: list[tuple[str, int, int]] = field(default_factory=list)  # (key, true, tree)
+    worst_over: list[tuple[str, int, int]] = field(default_factory=list)   # (key, true, tree)
+    worst_under: list[tuple[str, int, int]] = field(default_factory=list)
 
     @property
-    def share_inflated(self) -> float:
-        return self.inflated / self.compared if self.compared else 0.0
+    def wrong(self) -> int:
+        return self.overcounted + self.undercounted
+
+    @property
+    def share_wrong(self) -> float:
+        return self.wrong / self.compared if self.compared else 0.0
 
 
 def inflation_summary(reach: dict[str, int], tree: dict[str, int], worst: int = 10) -> InflationSummary:
     """Compare tree-style counts with true reach on every node that has both."""
     shared = [k for k in reach if k in tree]
-    inflated = [k for k in shared if tree[k] != reach[k]]
-    inflated.sort(key=lambda k: (-(tree[k] - reach[k]), k))
+    over = sorted((k for k in shared if tree[k] > reach[k]), key=lambda k: (reach[k] - tree[k], k))
+    under = sorted((k for k in shared if tree[k] < reach[k]), key=lambda k: (tree[k] - reach[k], k))
     return InflationSummary(
         compared=len(shared),
-        inflated=len(inflated),
+        overcounted=len(over),
+        undercounted=len(under),
         total_true=sum(reach[k] for k in shared),
         total_tree=sum(tree[k] for k in shared),
-        worst=[(k, reach[k], tree[k]) for k in inflated[:worst]],
+        worst_over=[(k, reach[k], tree[k]) for k in over[:worst]],
+        worst_under=[(k, reach[k], tree[k]) for k in under[:worst]],
     )
 
 

@@ -1,6 +1,6 @@
 # The lineagelens package itself (graph, ingestion, crawler, CLI) uses only the
 # Python standard library. These are for the interface, the figures and the tests.
-streamlit>=1.32
+streamlit>=1.50
 matplotlib>=3.7
 pytest>=7.4
 certifi            # CA certificates for the crawler on macOS python.org builds

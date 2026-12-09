@@ -58,6 +58,26 @@ def summary(path: str) -> analysis.GraphSummary:
     return analysis.summarize(graph)
 
 
+@st.cache_resource(show_spinner="Checking cycles and invariants...")
+def quality(path: str) -> tuple[list[list[str]], list[tuple[str, int]], list[str]]:
+    graph, _ = load(path)
+    return graph.cycles(), analysis.top_placeholders(graph, 25), graph.check_invariants()
+
+
+@st.cache_data(max_entries=512, show_spinner=False)
+def search(path: str, query: str) -> list[str]:
+    graph, _ = load(path)
+    return graph.search(query, limit=50)
+
+
+@st.cache_resource(show_spinner=False)
+def comparison(path: str) -> tuple[str, analysis.InflationSummary]:
+    graph, _ = load(path)
+    reach, tree = reach_tables(path)
+    top = analysis.leaderboard(graph, top=1, reach=reach, tree=tree)
+    return (top[0].model_id if top else ""), analysis.inflation_summary(reach, tree)
+
+
 snapshot_path = str(default_snapshot_dir())
 try:
     graph, meta = load(snapshot_path)
@@ -86,7 +106,7 @@ def model_picker(label: str, key: str, default: str) -> str | None:
     if not query.strip():
         st.caption("Type part of a model id, e.g. `llama`, `qwen` or `gguf`.")
         return None
-    hits = graph.search(query, limit=50)
+    hits = search(snapshot_path, query)
     if not hits:
         st.info("No model id contains that text.")
         return None
@@ -110,8 +130,7 @@ def lineage_dot(nodes: list[str], focus: str | None = None) -> str:
     return "\n".join(lines)
 
 
-default_model = analysis.leaderboard(graph, top=1, reach=reach, tree=tree)
-default_id = default_model[0].model_id if default_model else ""
+default_id, infl = comparison(snapshot_path)
 
 # ------------------------------------------------------------------ sidebar
 with st.sidebar:
@@ -148,14 +167,14 @@ with tabs[0]:
             x=alt.X("edges:Q", title="edges"), y=alt.Y("relation:N", sort="-x", title=None),
             color=alt.Color("relation:N", scale=alt.Scale(domain=list(RELATION_COLORS),
                                                           range=list(RELATION_COLORS.values())), legend=None),
-            tooltip=["relation", alt.Tooltip("edges:Q", format=",")]), use_container_width=True)
+            tooltip=["relation", alt.Tooltip("edges:Q", format=",")]), width="stretch")
     with right:
         st.subheader("Generations (hops from a root)")
         gdf = pd.DataFrame({"generation": [str(g) for g in s.generation_histogram],
                             "models": list(s.generation_histogram.values())})
         st.altair_chart(alt.Chart(gdf).mark_bar(color=BLUE).encode(
             x=alt.X("generation:O", sort=None), y=alt.Y("models:Q", scale=alt.Scale(type="symlog")),
-            tooltip=["generation", alt.Tooltip("models:Q", format=",")]), use_container_width=True)
+            tooltip=["generation", alt.Tooltip("models:Q", format=",")]), width="stretch")
     st.subheader(f"Longest derivation chain: {max(len(s.longest_chain) - 1, 0)} hops")
     st.write(" → ".join(f"`{name(k)}`" for k in s.longest_chain))
 
@@ -187,7 +206,7 @@ with tabs[1]:
             if findings:
                 st.markdown("**Declared license vs each root**")
                 st.dataframe(pd.DataFrame(findings, columns=["root", "root license", "finding"]),
-                             hide_index=True, use_container_width=True)
+                             hide_index=True, width="stretch")
         with c2:
             ancestors = list(graph.ancestors(key))
             children = sorted(graph.children_of(key), key=lambda k: -graph.record(k).downloads)[:12]
@@ -217,14 +236,14 @@ with tabs[2]:
             hdf = pd.DataFrame({"hops": [str(h) for h in sorted(per_hop)], "models": [per_hop[h] for h in sorted(per_hop)]})
             st.altair_chart(alt.Chart(hdf).mark_bar(color=BLUE).encode(
                 x=alt.X("hops:O", sort=None), y="models:Q", tooltip=["hops", alt.Tooltip("models:Q", format=",")]),
-                use_container_width=True)
+                width="stretch")
             ranked = sorted(found, key=lambda k: (found[k], -graph.record(k).downloads, k))
             table = pd.DataFrame([{
                 "hops": found[k], "model": name(k),
                 "kind": (graph.node_kind(k).value if graph.node_kind(k) else ""),
                 "downloads": graph.record(k).downloads, "license": graph.record(k).license or "",
             } for k in ranked[:500]])
-            st.dataframe(table, hide_index=True, use_container_width=True)
+            st.dataframe(table, hide_index=True, width="stretch")
             if len(found) > 500:
                 st.caption(f"Showing the first 500 of {len(found):,} (by hops, then downloads).")
             near = [k for k in ranked if found[k] <= 2][:40]
@@ -237,25 +256,31 @@ with tabs[3]:
     st.markdown(
         "**Distinct reach** counts each derived model once (BFS with a visited set). "
         "**Tree count** is what a one-pass sum over children reports, the method planned in the "
-        "pre-proposal. It counts *derivation paths*, so every merge inside a family is counted once "
-        "per path. The gap between the two is the over-count.")
+        "pre-proposal. It counts *derivation paths*, so a model reached through a merge is counted once "
+        "per path (a positive error), and models below a cycle in the metadata are silently dropped "
+        "(a negative error).")
     c1, c2 = st.columns(2)
     top_n = c1.slider("How many models", 5, 50, 15)
     roots_only = c2.checkbox("Only root models (no declared parent)", value=False)
     rows = analysis.leaderboard(graph, top=top_n, roots_only=roots_only, reach=reach, tree=tree)
-    ldf = pd.DataFrame([{"model": r.model_id, "distinct reach": r.distinct_reach,
-                         "tree count": r.tree_count, "over-count": r.inflation,
+    ldf = pd.DataFrame([{"model": r.model_id, "distinct reach": float(r.distinct_reach),
+                         "tree count": float(r.tree_count) if r.tree_count is not None else None,
+                         "tree count error": analysis.format_count(r.count_error),
                          "direct children": r.direct_children, "license": r.license or ""} for r in rows])
     long = ldf.melt(id_vars=["model"], value_vars=["distinct reach", "tree count"], var_name="method", value_name="models")
     st.altair_chart(alt.Chart(long).mark_bar().encode(
-        y=alt.Y("model:N", sort=list(ldf["model"]), title=None), x=alt.X("models:Q", title="models"),
+        y=alt.Y("model:N", sort=list(ldf["model"]), title=None), x=alt.X("models:Q", title="models (log scale)", scale=alt.Scale(type="log")),
         yOffset="method:N", color=alt.Color("method:N", scale=alt.Scale(domain=["distinct reach", "tree count"], range=[BLUE, ORANGE])),
-        tooltip=["model", "method", alt.Tooltip("models:Q", format=",")]).properties(height=28 * len(ldf) + 40),
-        use_container_width=True)
-    st.dataframe(ldf, hide_index=True, use_container_width=True)
-    infl = analysis.inflation_summary(reach, tree)
-    st.info(f"Across all {infl.compared:,} models with children that can be ordered, the tree-style count "
-            f"over-states reach for {infl.inflated:,} ({100 * infl.share_inflated:.1f}%).")
+        tooltip=["model", "method", alt.Tooltip("models:Q", format=".3~s")]).properties(height=28 * len(ldf) + 40),
+        width="stretch")
+    table = ldf.copy()
+    table["distinct reach"] = [f"{int(v):,}" for v in table["distinct reach"]]
+    table["tree count"] = [analysis.format_count(r.tree_count) for r in rows]
+    st.dataframe(table, hide_index=True, width="stretch")
+    st.info(f"Across all {infl.compared:,} models with children that can be ordered, the tree-style count is "
+            f"wrong for {infl.wrong:,} ({100 * infl.share_wrong:.1f}%): it over-counts {infl.overcounted:,} "
+            f"(merges counted once per path) and under-counts {infl.undercounted:,} (models below a cycle "
+            f"in the metadata are silently dropped).")
 
 # ------------------------------------------------------------- license drift
 with tabs[4]:
@@ -287,8 +312,8 @@ with tabs[4]:
                 domain=["same license", "permissive from restricted", "other differs", "no license"],
                 range=[BLUE, ORANGE, AQUA, GRAY])),
             tooltip=["root", "finding", alt.Tooltip("models:Q", format=",")]).properties(height=26 * len(ddf) + 40),
-            use_container_width=True)
-        st.dataframe(ddf, hide_index=True, use_container_width=True)
+            width="stretch")
+        st.dataframe(ddf, hide_index=True, width="stretch")
 
 # ------------------------------------------------------------------- relate
 with tabs[5]:
@@ -317,14 +342,13 @@ with tabs[6]:
     if report:
         st.subheader("Cleaning decisions (see SPEC.md, data contract)")
         st.dataframe(pd.DataFrame(list(report.items()), columns=["rule", "count"]), hide_index=True)
-    cycles = graph.cycles()
+    cycles, placeholders, problems = quality(snapshot_path)
     st.subheader(f"Cycles in declared lineage: {len(cycles)}")
     for comp in cycles[:25]:
         st.write(" ⇄ ".join(f"`{name(k)}`" for k in comp))
     st.subheader("Most-referenced unlisted parent ids")
-    st.dataframe(pd.DataFrame(analysis.top_placeholders(graph, 25), columns=["unlisted id", "children declaring it"]),
+    st.dataframe(pd.DataFrame(placeholders, columns=["unlisted id", "children declaring it"]),
                  hide_index=True)
-    problems = graph.check_invariants()
     if problems:
         st.error(f"{len(problems)} graph invariant violations")
     else:

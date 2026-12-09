@@ -108,11 +108,15 @@ def cmd_info(graph: LineageGraph, meta: dict, args: argparse.Namespace) -> None:
             ("license", f"{rec.license} ({rec.license_family.value})"),
         ]))
     parents = sorted(graph.parents_of(key))
-    print(f"\nParents ({len(parents)}):")
+    if not parents:
+        print("\nParents: none declared, so this is a root model.")
+    else:
+        print(f"\nParents ({len(parents)}):")
     for p in parents:
         print(f"  {_name(graph, p)}  [{graph.relation(p, key).value}]")
     roots = sorted(graph.roots_of(key) - {key})
-    print(f"\nRoot ancestors ({len(roots)}):")
+    if parents:
+        print(f"\nRoot ancestors ({len(roots)}):" if roots else "\nRoot ancestors: none (every ancestor is in a cycle).")
     for r in roots:
         path = graph.lineage_path(r, key) or []
         print(f"  {_name(graph, r)}  ({len(path) - 1} hops): " + " -> ".join(_name(graph, k) for k in path))
@@ -151,13 +155,15 @@ def cmd_descendants(graph: LineageGraph, meta: dict, args: argparse.Namespace) -
 def cmd_leaderboard(graph: LineageGraph, meta: dict, args: argparse.Namespace) -> None:
     rows = analysis.leaderboard(graph, top=args.top, roots_only=args.roots_only)
     print("Base models ranked by DISTINCT reach (BFS with a visited set).")
-    print("'tree count' is what a tree-style sum over children reports; the gap is double counting.\n")
+    print("'tree count' is what a tree-style sum over children reports. It counts derivation paths, so")
+    print("merges are counted more than once (+); models below a cycle in the metadata are missed (-).\n")
     table = []
     for i, r in enumerate(rows, 1):
-        tree = "cycle" if r.tree_count is None else f"{r.tree_count:,}"
-        infl = "" if r.inflation is None else (f"+{r.inflation:,}" if r.inflation else "0")
+        tree = "cycle" if r.tree_count is None else analysis.format_count(r.tree_count)
+        err = r.count_error
+        infl = "" if err is None else ("0" if not err else ("+" if err > 0 else "") + analysis.format_count(err))
         table.append((i, r.model_id, f"{r.distinct_reach:,}", tree, infl, f"{r.direct_children:,}", r.license))
-    print(format_table(["#", "model", "distinct reach", "tree count", "over-count", "children", "license"], table))
+    print(format_table(["#", "model", "distinct reach", "tree count", "tree error", "children", "license"], table))
 
 
 def cmd_relate(graph: LineageGraph, meta: dict, args: argparse.Namespace) -> None:

@@ -30,7 +30,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Iterable, Mapping
 
 from .graph import LineageGraph
-from .model import RELATION_PRIORITY, ModelRecord, Relation, canonical_key
+from .model import RELATION_PRIORITY, ModelRecord, Relation, canonical_key, has_whitespace
 
 #: Namespaces that hold the Hub's formerly un-namespaced "canonical" models
 #: (``gpt2`` now lives at ``openai-community/gpt2``). A legacy bare id is
@@ -104,7 +104,7 @@ def _clean_str(value: object) -> str | None:
 def parse_api_row(row: Mapping[str, object]) -> ParsedModel | None:
     """Parse one ``/api/models`` row. Returns None when the row has no usable id."""
     raw_id = row.get("id") or row.get("modelId")
-    if not isinstance(raw_id, str) or not raw_id.strip() or any(ch.isspace() for ch in raw_id.strip()):
+    if not isinstance(raw_id, str) or not raw_id.strip() or has_whitespace(raw_id.strip()):
         return None
     model_id = raw_id.strip()
     own_key = canonical_key(model_id)
@@ -125,7 +125,7 @@ def parse_api_row(row: Mapping[str, object]) -> ParsedModel | None:
             relation, parent_id = _EXPLICIT[head], tail.strip()
         else:
             relation, parent_id = Relation.UNSPECIFIED, rest.strip()
-        if not parent_id or any(ch.isspace() for ch in parent_id):
+        if not parent_id or has_whitespace(parent_id):
             continue
         pkey = canonical_key(parent_id)
         if pkey == own_key:
@@ -160,7 +160,7 @@ def _row_identity(row: Mapping[str, object]) -> tuple[str, str] | None:
     if not isinstance(raw_id, str):
         return None
     model_id = raw_id.strip()
-    if not model_id or any(ch.isspace() for ch in model_id):
+    if not model_id or has_whitespace(model_id):
         return None
     return canonical_key(model_id), model_id
 

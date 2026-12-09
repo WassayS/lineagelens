@@ -89,13 +89,14 @@ def write_snapshot(graph: LineageGraph, out_dir: str | Path, meta: dict[str, Any
     return out
 
 
-def _read_csv_gz(path: Path, expected: list[str]) -> csv.DictReader:
-    fh = io.TextIOWrapper(gzip.open(path, "rb"), encoding="utf-8", newline="")
-    reader = csv.DictReader(fh)
-    if reader.fieldnames != expected:
-        fh.close()
-        raise SnapshotError(f"{path.name}: expected columns {expected}, found {reader.fieldnames}")
-    return reader
+def _read_csv_gz(path: Path, expected: list[str]):
+    """Yield data rows as lists, after checking the header is exactly ``expected``."""
+    with io.TextIOWrapper(gzip.open(path, "rb"), encoding="utf-8", newline="") as fh:
+        reader = csv.reader(fh)
+        header = next(reader, None)
+        if header != expected:
+            raise SnapshotError(f"{path.name}: expected columns {expected}, found {header}")
+        yield from reader
 
 
 def load_meta(snapshot_dir: str | Path | None = None) -> dict[str, Any]:
@@ -130,26 +131,22 @@ def load_snapshot(snapshot_dir: str | Path | None = None, verify: bool = True) -
                 raise SnapshotError(f"{name}: checksum does not match meta.json")
 
     graph = LineageGraph()
-    reader = _read_csv_gz(directory / "models.csv.gz", MODEL_COLUMNS)
-    for row in reader:
-        listed = row["listed"] == "1"
-        if listed:
+    for model_id, author, created, downloads, likes, pipeline, library, lic, listed in _read_csv_gz(
+            directory / "models.csv.gz", MODEL_COLUMNS):
+        if listed == "1":
             record = ModelRecord(
-                model_id=row["model_id"],
-                author=row["author"] or None,
-                created_at=row["created_at"] or None,
-                downloads=int(row["downloads"] or 0),
-                likes=int(row["likes"] or 0),
-                pipeline_tag=row["pipeline_tag"] or None,
-                library=row["library"] or None,
-                license=row["license"] or None,
+                model_id=model_id, author=author or None, created_at=created or None,
+                downloads=int(downloads or 0), likes=int(likes or 0), pipeline_tag=pipeline or None,
+                library=library or None, license=lic or None,
             )
         else:
-            record = ModelRecord.placeholder(row["model_id"])
+            record = ModelRecord.placeholder(model_id)
         graph.add_model(record)
-    reader = _read_csv_gz(directory / "edges.csv.gz", EDGE_COLUMNS)
-    for row in reader:
-        graph.add_edge(row["parent_id"], row["child_id"], Relation(row["relation"]))
+    relations = {r.value: r for r in Relation}
+    for parent_id, child_id, relation in _read_csv_gz(directory / "edges.csv.gz", EDGE_COLUMNS):
+        if relation not in relations:
+            raise SnapshotError(f"edges.csv.gz: unknown relation {relation!r}")
+        graph.add_edge(parent_id, child_id, relations[relation])
 
     counts = meta.get("counts", {})
     if counts and (counts.get("models") != len(graph) or counts.get("edges") != graph.num_edges):

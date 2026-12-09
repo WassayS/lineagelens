@@ -1,0 +1,715 @@
+{
+  "snapshot": {
+    "description": "Hugging Face Hub model lineage (base_model tags)",
+    "scope": "every model on the Hub listing that declares a base model or is declared as one",
+    "source": {
+      "crawl_finished": "2026-12-09T05:04:32Z",
+      "crawl_started": "2026-12-09T04:30:53Z",
+      "endpoint": "https://huggingface.co/api/models",
+      "expand": [
+        "author",
+        "createdAt",
+        "downloads",
+        "likes",
+        "pipeline_tag",
+        "library_name",
+        "tags"
+      ],
+      "pages": 3312,
+      "rows": 3311826,
+      "terms": "Public model metadata from the Hugging Face Hub API; see https://huggingface.co/terms-of-service"
+    },
+    "counts": {
+      "edges": 1005255,
+      "models": 1019033
+    }
+  },
+  "cleaning_report": {
+    "alias_ambiguous": 0,
+    "alias_resolved": 476,
+    "dangling_edges": 21463,
+    "declared_edges": 1005728,
+    "duplicate_rows": 11,
+    "edges_case_normalized": 2396,
+    "edges_exact_match": 981393,
+    "edges_in_graph": 1005255,
+    "isolated_models": 2298113,
+    "models_in_graph": 1019033,
+    "multi_license_models": 536,
+    "placeholders": 5331,
+    "relation_conflicts": 684,
+    "rows_read": 3311826,
+    "rows_without_id": 0,
+    "self_references": 2189
+  },
+  "graph": {
+    "listed_models": 1013702,
+    "placeholders": 5331,
+    "edges": 1005255,
+    "edges_by_relation": {
+      "finetune": 388355,
+      "adapter": 350348,
+      "quantized": 217953,
+      "merge": 47694,
+      "unspecified": 905
+    },
+    "listed_roots": 43237,
+    "models_with_2plus_parents": 17157,
+    "cycles": 11,
+    "models_in_or_after_cycles": 129,
+    "generation_histogram": {
+      "0": 48568,
+      "1": 639469,
+      "2": 214109,
+      "3": 85972,
+      "4": 15870,
+      "5": 11968,
+      "6": 1054,
+      "7": 611,
+      "8": 449,
+      "9": 195,
+      "10": 108,
+      "11": 136,
+      "12": 289,
+      "13": 59,
+      "14": 25,
+      "15": 24,
+      "16": 13,
+      "17": 23,
+      "18": 8,
+      "19": 7,
+      "20": 5,
+      "21": 3,
+      "22": 3,
+      "23": 4,
+      "24": 3,
+      "25": 3,
+      "26": 2,
+      "27": 2,
+      "28": 2,
+      "29": 2,
+      "30": 2,
+      "31": 2,
+      "32": 2,
+      "33": 1,
+      "34": 1,
+      "35": 1,
+      "36": 1,
+      "37": 1,
+      "38": 1,
+      "39": 1
+    },
+    "longest_chain_hops": 151,
+    "longest_chain": [
+      "meta-llama/Meta-Llama-3-8B",
+      "Locutusque/llama-3-neural-chat-v1-8b",
+      "nbeerbower/llama-3-bophades-v1-8B",
+      "nbeerbower/llama-3-sauce-v1-8B",
+      "nbeerbower/llama-3-dragonmaid-8B",
+      "nbeerbower/llama-3-slerp-kraut-dragon-8B",
+      "nbeerbower/llama-3-wissenschaft-8B",
+      "nbeerbower/llama-3-bophades-v3-8B",
+      "nbeerbower/llama-3-stinky-8B",
+      "nbeerbower/llama-3-dragonmaid-8B-v2",
+      "nbeerbower/llama-3-stella-8B",
+      "nbeerbower/llama-3-stella-truthy-dpo-8B",
+      "flammenai/Mahou-1.0-llama3-8B",
+      "flammenai/Mahou-1.1-llama3-8B",
+      "mlabonne/Daredevil-8B",
+      "mlabonne/Daredevil-8B-abliterated",
+      "mlabonne/NeuralDaredevil-8B-abliterated",
+      "grimjim/Llama-3-Oasis-v1-OAS-8B",
+      "Casual-Autopsy/L3-Umbral-Mind-RP-v0.3-8B",
+      "Casual-Autopsy/L3-Umbral-Mind-RP-v1.0-8B",
+      "Casual-Autopsy/L3-Uncen-Merger-Omelette-RP-v0.2-8B",
+      "Casual-Autopsy/L3-Umbral-Mind-RP-v2.0-8B",
+      "Casual-Autopsy/L3-Umbral-Mind-RP-v3.0-8B",
+      "jaspionjader/fr-1-8b",
+      "jaspionjader/fr-2-8b",
+      "jaspionjader/fr-3-8b",
+      "jaspionjader/fr-4-8b",
+      "jaspionjader/fr-5-8b",
+      "jaspionjader/fr-6-8b",
+      "jaspionjader/fr-7-8b",
+      "jaspionjader/fr-8-8b",
+      "jaspionjader/fr-9-8b",
+      "jaspionjader/fr-10-8b",
+      "jaspionjader/fr-11-8b",
+      "jaspionjader/fr-12-8b",
+      "jaspionjader/fr-13-8b",
+      "jaspionjader/fr-14-8b",
+      "jaspionjader/fr-15-8b",
+      "jaspionjader/fr-16-8b",
+      "jaspionjader/fr-17-8b",
+      "jaspionjader/fr-18-8b",
+      "jaspionjader/Kosmos-EVAA-Franken-Immersive-v39-8B",
+      "jaspionjader/knf-1-8b",
+      "jaspionjader/knfp-1",
+      "jaspionjader/knfp-2-8b",
+      "jaspionjader/Kosmos-EVAA-Franken-Immersive-v41-8B",
+      "jaspionjader/kstc-1-8b",
+      "jaspionjader/kstc-2-8b",
+      "jaspionjader/kstc-3-8b",
+      "jaspionjader/kstc-4-8b",
+      "jaspionjader/kstc-5-8b",
+      "jaspionjader/bbb-1",
+      "jaspionjader/bbb-2",
+      "jaspionjader/bbb-3",
+      "jaspionjader/bbb-4",
+      "jaspionjader/bbb-5",
+      "jaspionjader/bbb-6",
+      "jaspionjader/Kosmos-EVAA-Franken-stock-v42-8B",
+      "jaspionjader/ek-2",
+      "jaspionjader/ek-3",
+      "jaspionjader/ek-4",
+      "jaspionjader/ek-5",
+      "jaspionjader/ek-6",
+      "jaspionjader/Kosmos-EVAA-Franken-stock-v43-8B",
+      "jaspionjader/sof-1",
+      "jaspionjader/sof-2",
+      "jaspionjader/sof-3",
+      "jaspionjader/sof-5",
+      "jaspionjader/sof-6",
+      "jaspionjader/sof-7",
+      "jaspionjader/sof-8",
+      "jaspionjader/sof-9",
+      "jaspionjader/sof-10",
+      "jaspionjader/sof-11",
+      "jaspionjader/sof-12",
+      "jaspionjader/sof-13",
+      "jaspionjader/sof-14",
+      "jaspionjader/Kosmos-EVAA-immersive-sof-v44-8B",
+      "jaspionjader/slu-2",
+      "jaspionjader/slu-3",
+      "jaspionjader/slu-4",
+      "jaspionjader/slu-5",
+      "jaspionjader/slu-6",
+      "jaspionjader/slu-7",
+      "jaspionjader/slu-8",
+      "jaspionjader/slu-10",
+      "jaspionjader/slu-11",
+      "jaspionjader/slu-12",
+      "jaspionjader/slu-13",
+      "jaspionjader/slu-14",
+      "jaspionjader/slu-15",
+      "jaspionjader/slu-16",
+      "jaspionjader/slu-17",
+      "jaspionjader/slu-18",
+      "jaspionjader/slu-19",
+      "jaspionjader/slu-20",
+      "jaspionjader/slu-21",
+      "jaspionjader/slu-22",
+      "jaspionjader/slu-23",
+      "jaspionjader/slu-24",
+      "jaspionjader/slu-25",
+      "jaspionjader/slu-26",
+      "jaspionjader/slu-27",
+      "jaspionjader/slu-28",
+      "jaspionjader/slu-29",
+      "jaspionjader/slu-30",
+      "jaspionjader/slu-31",
+      "jaspionjader/slu-32",
+      "jaspionjader/slu-33",
+      "jaspionjader/slu-mix-1",
+      "jaspionjader/slu-34",
+      "jaspionjader/slu-35",
+      "jaspionjader/slu-36",
+      "jaspionjader/slu-37",
+      "jaspionjader/bh-2",
+      "jaspionjader/bh-3",
+      "jaspionjader/bh-6",
+      "jaspionjader/bh-7",
+      "jaspionjader/bh-10",
+      "jaspionjader/bh-11",
+      "jaspionjader/bh-14",
+      "jaspionjader/bh-15",
+      "jaspionjader/bh-18",
+      "jaspionjader/bh-19",
+      "jaspionjader/bh-22",
+      "jaspionjader/bh-23",
+      "jaspionjader/bh-26",
+      "jaspionjader/bh-27",
+      "jaspionjader/bh-30",
+      "jaspionjader/bh-31",
+      "jaspionjader/bh-34",
+      "jaspionjader/bh-35",
+      "jaspionjader/bh-38",
+      "jaspionjader/bh-39",
+      "jaspionjader/bh-42",
+      "jaspionjader/bh-43",
+      "jaspionjader/bh-46",
+      "jaspionjader/bh-47",
+      "jaspionjader/bh-50",
+      "jaspionjader/bh-51",
+      "jaspionjader/bh-53",
+      "jaspionjader/bh-54",
+      "jaspionjader/bh-55",
+      "jaspionjader/bh-56",
+      "jaspionjader/bh-57",
+      "jaspionjader/Kosmos-EVAA-immersive-mix-v45-8B",
+      "jaspionjader/Kosmos-EVAA-immersive-mix-v45.1-8B",
+      "jaspionjader/bh-60",
+      "jaspionjader/bh-62",
+      "mergekit-community/aka-test",
+      "jaspionjader/bh-63",
+      "jaspionjader/bh-64"
+    ],
+    "longest_chain_relations": {
+      "finetune": 10,
+      "merge": 141
+    },
+    "longest_chain_top_owner": [
+      "jaspionjader",
+      128
+    ],
+    "cycle_members": [
+      [
+        "austindixson/microduck-roller-improver",
+        "DenRakEiw/microduck-senate_duck_0904"
+      ],
+      [
+        "BexRedpill/distilbert-on-polarity-yelp-reviews",
+        "BexRedpill/distilbert-on-polarity-yelp-reviews-epoch-2"
+      ],
+      [
+        "irfan0858/chatbotDema",
+        "irfan0858/Qw-it"
+      ],
+      [
+        "liam-mnlp/first-mcqa-model",
+        "liam-mnlp/MNLP_M2_mcqa_model"
+      ],
+      [
+        "manifestasi/whisper-tiny-manifestasi-indo",
+        "manifestasi/whisper-tiny-manifestasi-indo-v2"
+      ],
+      [
+        "mHossain/bengali_pos_v1_300000",
+        "mHossain/bengali_pos_v1_400000"
+      ],
+      [
+        "orionshaw777/codeparrot-ds",
+        "orionshaw777/gpt2-belle-sft",
+        "orionshaw777/gpt2-belle-sft-offcial-1st"
+      ],
+      [
+        "quastrinos/race-openbook-finetuned-deberta-v3-large-mcqa-TPU",
+        "quastrinos/race-openbook-finetuned-deberta-v3-large-mcqa-TPU-v1",
+        "quastrinos/race-openbook-finetuned-deberta-v3-large-mcqa-TPU-v2"
+      ],
+      [
+        "Sorawiz/MistralCreative-24B",
+        "Sorawiz/MistralCreative-24B-Chat",
+        "Sorawiz/MistralCreative-24B-Instruct"
+      ],
+      [
+        "weiren119/distilhubert-finetuned-finetuned-gtzan",
+        "weiren119/distilhubert-finetuned-gtzan"
+      ],
+      [
+        "Wonder-Griffin/Judge-GPT2",
+        "Wonder-Griffin/JudgeLLM",
+        "Wonder-Griffin/JudgeLLM2"
+      ]
+    ]
+  },
+  "reach": {
+    "models_with_children": 97355,
+    "closure_pairs": 2396510,
+    "closure_pairs_per_model": 2.352,
+    "seconds_reach_all": 1.235,
+    "seconds_tree_counts": 3.428,
+    "seconds_load_snapshot": 13.237
+  },
+  "tree_counting": {
+    "models_compared": 97306,
+    "models_overcounted": 4000,
+    "models_undercounted": 46,
+    "models_wrong": 4046,
+    "share_wrong": 0.0416,
+    "sum_true_reach": 2396059,
+    "sum_tree_counts": 4351804423201197237077409839868,
+    "worst_over": [
+      {
+        "model": "meta-llama/Meta-Llama-3-8B",
+        "distinct_reach": 10229,
+        "tree_count": 551080039630113165493969316491,
+        "ratio": 5.387428288494605e+25
+      },
+      {
+        "model": "VAGOsolutions/Llama-3-SauerkrautLM-8b-Instruct",
+        "distinct_reach": 1557,
+        "tree_count": 352946967234304117893484121206,
+        "ratio": 2.266839866630084e+26
+      },
+      {
+        "model": "NousResearch/Meta-Llama-3-8B-Instruct",
+        "distinct_reach": 1826,
+        "tree_count": 244347900392979773926258250465,
+        "ratio": 1.3381593668837885e+26
+      },
+      {
+        "model": "meta-llama/Meta-Llama-3-8B-Instruct",
+        "distinct_reach": 6053,
+        "tree_count": 239605451362253524402220890368,
+        "ratio": 3.958457812031283e+25
+      },
+      {
+        "model": "dphn/dolphin-2.9-llama3-8b",
+        "distinct_reach": 1625,
+        "tree_count": 129368918111762791142855238101,
+        "ratio": 7.961164191493095e+25
+      },
+      {
+        "model": "vicgalle/Configurable-Llama-3-8B-v0.3",
+        "distinct_reach": 1535,
+        "tree_count": 128961391874072658461080762062,
+        "ratio": 8.401393607431444e+25
+      },
+      {
+        "model": "mlabonne/OrpoLlama-3-8B",
+        "distinct_reach": 1572,
+        "tree_count": 128961391874072658461080721629,
+        "ratio": 8.203650882574596e+25
+      },
+      {
+        "model": "Locutusque/llama-3-neural-chat-v1-8b",
+        "distinct_reach": 1786,
+        "tree_count": 122581448681617483599497061503,
+        "ratio": 6.863462972095044e+25
+      },
+      {
+        "model": "Danielbrdz/Barcenas-Llama3-8b-ORPO",
+        "distinct_reach": 1517,
+        "tree_count": 122173950196489886963129145214,
+        "ratio": 8.05365525355899e+25
+      },
+      {
+        "model": "MaziyarPanahi/Llama-3-8B-Instruct-DPO-v0.3",
+        "distinct_reach": 1504,
+        "tree_count": 122173950196489886963129104722,
+        "ratio": 8.123267965192146e+25
+      },
+      {
+        "model": "mlabonne/ChimeraLlama-3-8B-v3",
+        "distinct_reach": 1494,
+        "tree_count": 122173950196489886963129104712,
+        "ratio": 8.17764057540093e+25
+      },
+      {
+        "model": "Undi95/Llama-3-Unholy-8B",
+        "distinct_reach": 1806,
+        "tree_count": 115386508518907115465177488435,
+        "ratio": 6.389064702043583e+25
+      },
+      {
+        "model": "Azure99/blossom-v5-llama3-8b",
+        "distinct_reach": 1519,
+        "tree_count": 115386508518907115465177488137,
+        "ratio": 7.5962151757015875e+25
+      },
+      {
+        "model": "nbeerbower/llama-3-bophades-v1-8B",
+        "distinct_reach": 1514,
+        "tree_count": 115386508518907115465177488132,
+        "ratio": 7.62130175157907e+25
+      },
+      {
+        "model": "PathFinderKR/Waktaverse-Llama-3-KO-8B-Instruct",
+        "distinct_reach": 1518,
+        "tree_count": 115386508518907115465177488136,
+        "ratio": 7.601219270020232e+25
+      }
+    ],
+    "worst_under": [
+      {
+        "model": "dashi/microduck-roller-remix-r920",
+        "distinct_reach": 58,
+        "tree_count": 6
+      },
+      {
+        "model": "DenRakEiw/microduck-senate_duck_0928",
+        "distinct_reach": 63,
+        "tree_count": 11
+      },
+      {
+        "model": "jrubiosainz/microduck-game-roller-remix3",
+        "distinct_reach": 60,
+        "tree_count": 8
+      },
+      {
+        "model": "jrubiosainz/microduck-game-roller-remix4",
+        "distinct_reach": 59,
+        "tree_count": 7
+      },
+      {
+        "model": "jrubiosainz/microduck-game-roller-remix6",
+        "distinct_reach": 56,
+        "tree_count": 4
+      },
+      {
+        "model": "juicenv/microduck-roller-es21",
+        "distinct_reach": 70,
+        "tree_count": 18
+      },
+      {
+        "model": "Muhammadsafi/microduck-roller-cpu-remix",
+        "distinct_reach": 61,
+        "tree_count": 9
+      },
+      {
+        "model": "namenu/microduck-arena",
+        "distinct_reach": 215,
+        "tree_count": 163
+      },
+      {
+        "model": "suraj-phanindra/microduck-roller-hc5-aifund",
+        "distinct_reach": 66,
+        "tree_count": 14
+      },
+      {
+        "model": "allura-org/MS3-24B-Roselily-Creative",
+        "distinct_reach": 52,
+        "tree_count": 12
+      },
+      {
+        "model": "anthracite-core/Mistral-Small-3.1-24B-Instruct-2503-HF",
+        "distinct_reach": 59,
+        "tree_count": 19
+      },
+      {
+        "model": "Darkknight535/WinterEngine-24B-Instruct",
+        "distinct_reach": 49,
+        "tree_count": 9
+      },
+      {
+        "model": "estrogen/MS2501-24b-Ink-apollo-ep2",
+        "distinct_reach": 74,
+        "tree_count": 34
+      },
+      {
+        "model": "lemonilia/Mistral-Small-3-Reasoner-s1",
+        "distinct_reach": 65,
+        "tree_count": 25
+      },
+      {
+        "model": "Nohobby/MS3-Tantum-24B-v0.1",
+        "distinct_reach": 64,
+        "tree_count": 24
+      }
+    ],
+    "wrong_among_top_20_roots": 17
+  },
+  "license_drift": {
+    "restricted_roots_with_descendants": 4820,
+    "their_descendants": 275352,
+    "descendants_declaring_a_license": 140843,
+    "declare_permissive": 48137,
+    "share_permissive_of_declared": 0.3418,
+    "note": "Descendants of several roots are counted once per root."
+  },
+  "top_roots": [
+    {
+      "model": "black-forest-labs/FLUX.1-dev",
+      "distinct_reach": 43678,
+      "tree_count": 43681,
+      "license": "other"
+    },
+    {
+      "model": "Qwen/Qwen1.5-0.5B",
+      "distinct_reach": 32561,
+      "tree_count": 32561,
+      "license": "other"
+    },
+    {
+      "model": "Qwen/Qwen1.5-1.8B",
+      "distinct_reach": 30658,
+      "tree_count": 30658,
+      "license": "other"
+    },
+    {
+      "model": "google/gemma-2b",
+      "distinct_reach": 24119,
+      "tree_count": 24119,
+      "license": "gemma"
+    },
+    {
+      "model": "Qwen/Qwen2.5-7B",
+      "distinct_reach": 24033,
+      "tree_count": 27140,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "meta-llama/Llama-3.1-8B",
+      "distinct_reach": 22132,
+      "tree_count": 6366117520703168688762782411,
+      "license": "llama3.1"
+    },
+    {
+      "model": "distilbert/distilbert-base-uncased",
+      "distinct_reach": 13995,
+      "tree_count": 13996,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "Qwen/Qwen2.5-1.5B",
+      "distinct_reach": 12185,
+      "tree_count": 12538,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "Qwen/Qwen3-4B-Instruct-2507",
+      "distinct_reach": 11922,
+      "tree_count": 12355,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "stabilityai/stable-diffusion-xl-base-1.0",
+      "distinct_reach": 11656,
+      "tree_count": 11679,
+      "license": "openrail++"
+    },
+    {
+      "model": "mistralai/Mistral-7B-v0.1",
+      "distinct_reach": 11407,
+      "tree_count": 1222098,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "Qwen/Qwen3-8B-Base",
+      "distinct_reach": 10853,
+      "tree_count": 11053,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "Qwen/Qwen2.5-0.5B",
+      "distinct_reach": 10419,
+      "tree_count": 10500,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-360M",
+      "distinct_reach": 10409,
+      "tree_count": 10461,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "meta-llama/Meta-Llama-3-8B",
+      "distinct_reach": 10229,
+      "tree_count": 551080039630113165493969316491,
+      "license": "llama3"
+    },
+    {
+      "model": "google/gemma-7b",
+      "distinct_reach": 9863,
+      "tree_count": 9875,
+      "license": "gemma"
+    },
+    {
+      "model": "Qwen/Qwen2.5-3B",
+      "distinct_reach": 9158,
+      "tree_count": 9250,
+      "license": "other"
+    },
+    {
+      "model": "Qwen/Qwen3.5-9B-Base",
+      "distinct_reach": 8338,
+      "tree_count": 9254,
+      "license": "apache-2.0"
+    },
+    {
+      "model": "meta-llama/Llama-3.2-3B-Instruct",
+      "distinct_reach": 8092,
+      "tree_count": 8775,
+      "license": "llama3.2"
+    },
+    {
+      "model": "Qwen/Qwen3.8-27B",
+      "distinct_reach": 7788,
+      "tree_count": 8171,
+      "license": "apache-2.0"
+    }
+  ],
+  "top_unlisted_parents": [
+    [
+      "runwayml/stable-diffusion-v1-5",
+      3408
+    ],
+    [
+      "togethercomputer/Meta-Llama-3.3-70B-Instruct-Reference",
+      1662
+    ],
+    [
+      "stabilityai/stable-diffusion-2-1-base",
+      774
+    ],
+    [
+      "stabilityai/stable-diffusion-2-1",
+      522
+    ],
+    [
+      "meta-llama/Meta-Llama-3.1-8B-Instruct",
+      507
+    ],
+    [
+      "stabilityai/stable-diffusion-2",
+      294
+    ],
+    [
+      "togethercomputer/Meta-Llama-3.2-1B-Instruct-Reference__TOG__FT",
+      179
+    ],
+    [
+      "databricks/dolly-v2-3b",
+      172
+    ],
+    [
+      "furiosa-ai-dev/mlperf-gpt-j-6b",
+      169
+    ],
+    [
+      "togethercomputer/Meta-Llama-3.1-8B-Instruct-Reference__TOG__FT",
+      145
+    ],
+    [
+      "togethercomputer/gemma-3-1b-it",
+      127
+    ],
+    [
+      "/cache/models/Qwen--Qwen2.5-3B-Instruct",
+      119
+    ],
+    [
+      "kevin954/Affine-5dfqbbh8ev-sft",
+      105
+    ],
+    [
+      "facebook/esm2_t12_35M_UR50D",
+      101
+    ],
+    [
+      "tlphams/gollm-12.8b-instruct-v2.3",
+      95
+    ],
+    [
+      "/dtu/p1/ppar/ICRA/cache/hub/models--ppegiosk--vr_base_chunk50_30k/snapshots/567e64495fe3515f8b855e59d91f3971f65561ad",
+      84
+    ],
+    [
+      "/cache/models/Qwen--Qwen3-4B-Instruct-2507",
+      80
+    ],
+    [
+      "ACE-Step/Ace-Step1.5",
+      80
+    ],
+    [
+      "facebook/esm2_t6_8M_UR50D",
+      75
+    ],
+    [
+      "hZzy/qwen2.5-0.5b-sft-news-IFT",
+      74
+    ]
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "machine": {
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "cpu_count": 2
+  },
+  "snapshot_counts": {
+    "edges": 1005255,
+    "models": 1019033
+  },
+  "B1_queries": {
+    "n": 30,
+    "all_results_identical": true,
+    "median_speedup": 2569.6,
+    "min_speedup": 16.4,
+    "max_speedup": 67213.0,
+    "graph_seconds_max": 0.01861,
+    "flat_seconds_min": 0.07822
+  },
+  "B2_scaling": {
+    "queries": [
+      "lhpku20010120/Omni-Edu-9B",
+      "kromeurus/L3.1-Aglow-Vulca-v0.1-8B",
+      "Qwen/Qwen3-1.7B"
+    ],
+    "all_results_identical": true
+  },
+  "B3_ranking": {
+    "models_ranked": 97355,
+    "graph_seconds_all": 1.368,
+    "tree_style_seconds_all": 3.344,
+    "flat_budget_seconds": 60.0,
+    "flat_models_finished": 480,
+    "flat_seconds_used": 60.03,
+    "flat_finished_all": false,
+    "flat_seconds_all_estimated_by_linear_extrapolation": 12175.9
+  }
+}

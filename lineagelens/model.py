@@ -7,8 +7,16 @@ the relationships between them.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import Enum
+
+_WHITESPACE = re.compile(r"\s")
+
+
+def has_whitespace(text: str) -> bool:
+    """True if ``text`` contains any whitespace character (ids never do)."""
+    return _WHITESPACE.search(text) is not None
 
 
 class Relation(str, Enum):
@@ -144,7 +152,7 @@ class ModelRecord:
     listed: bool = True
 
     def __post_init__(self) -> None:
-        if not self.model_id or any(ch.isspace() for ch in self.model_id):
+        if not self.model_id or has_whitespace(self.model_id):
             raise ValueError(f"invalid model id: {self.model_id!r}")
         if self.downloads < 0 or self.likes < 0:
             raise ValueError("downloads and likes must be non-negative")

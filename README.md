@@ -45,11 +45,50 @@ Every command accepts `--snapshot DIR` to use another snapshot, and so does the 
 ## Results
 
 <!-- generated:snapshot -->
-*(Filled in by `scripts/make_report.py` once a real snapshot has been built.)*
+Snapshot crawled from `https://huggingface.co/api/models` between 2026-12-09T04:30:53Z and 2026-12-09T05:04:32Z (3,312 pages). Scope: every model on the Hub listing that declares a base model or is declared as one.
+
+| measure | value |
+| --- | ---: |
+| Hub models crawled | 3,311,815 |
+| listed models with declared lineage (in the graph) | 1,013,702 |
+| lineage edges | 1,005,255 |
+| root models (no parent, at least one child) | 43,237 |
+| models with two or more parents (merges) | 17,157 |
+| unlisted parent ids kept as placeholders | 5,331 |
+| cycles in declared metadata | 11 |
+| longest derivation chain | 151 hops |
 <!-- /generated:snapshot -->
 
 <!-- generated:findings -->
-*(Filled in by `scripts/make_report.py` once `scripts/analyze.py` and `scripts/benchmark.py` have run on the real snapshot.)*
+**1. Counting lineage as a tree is wrong, sometimes astronomically.** The one-pass sum over children that this project's pre-proposal planned counts derivation *paths*, not models. It is wrong for 4,046 of the 97,306 models with children (4.2%), including 17 of the 20 largest root families. Chains of merges multiply paths: for `meta-llama/Meta-Llama-3-8B` it reports about 5.5 × 10^29 descendants where the true number is 10,229. It also fails the other way: 46 models are under-counted because 11 cycles in the declared metadata (129 models) cannot be ordered, so it silently treats them as leaves. BFS with a visited set counts every model once and stops on cycles.
+
+| root model | distinct reach (BFS) | tree-style count | license |
+| --- | ---: | ---: | --- |
+| `black-forest-labs/FLUX.1-dev` | 43,678 | 43,681 | other |
+| `Qwen/Qwen1.5-0.5B` | 32,561 | 32,561 | other |
+| `Qwen/Qwen1.5-1.8B` | 30,658 | 30,658 | other |
+| `google/gemma-2b` | 24,119 | 24,119 | gemma |
+| `Qwen/Qwen2.5-7B` | 24,033 | 27,140 | apache-2.0 |
+| `meta-llama/Llama-3.1-8B` | 22,132 | about 6.4 × 10^27 | llama3.1 |
+| `distilbert/distilbert-base-uncased` | 13,995 | 13,996 | apache-2.0 |
+| `Qwen/Qwen2.5-1.5B` | 12,185 | 12,538 | apache-2.0 |
+| `Qwen/Qwen3-4B-Instruct-2507` | 11,922 | 12,355 | apache-2.0 |
+| `stabilityai/stable-diffusion-xl-base-1.0` | 11,656 | 11,679 | openrail++ |
+
+**2. Derivatives often relabel a restricted license as a permissive one.** Across 4,820 root models with a vendor, non-commercial or copyleft license, 48,137 of the 140,843 descendants that declare any license (34.2%) declare a permissive one such as Apache-2.0 or MIT instead. This compares metadata (counted once per root); it is not a legal finding.
+
+| root license | roots | descendants | declare a license | declare permissive | share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `gemma` | 281 | 76,270 | 26,406 | 11,341 | 43.0% |
+| `llama3` | 341 | 44,497 | 19,627 | 9,043 | 46.1% |
+| `cc-by-nc-4.0` | 1,473 | 40,285 | 19,314 | 6,304 | 32.6% |
+| `llama3.1` | 193 | 39,494 | 21,402 | 8,937 | 41.8% |
+| `llama3.2` | 144 | 22,457 | 14,857 | 6,246 | 42.0% |
+| `llama2` | 666 | 13,441 | 8,188 | 1,218 | 14.9% |
+
+**3. The family tree is wide and shallow, with a few extreme chains.** 62.8% of models are one hop from a root, and there are 2,396,510 ancestor–descendant pairs in all (2.352 per model). The longest declared chain, though, is 151 hops, starting at `meta-llama/Meta-Llama-3-8B`: 141 of its links are merges, and 128 of its models come from one account, a long series of iterative merges. 5,331 parent ids are declared but no longer listed; the most-referenced is `runwayml/stable-diffusion-v1-5`, named as a parent by 3,408 models.
+
+**4. The indexed graph is what makes these questions answerable.** One BFS per model ranks all 97,355 models with children in 1.4 s. The flat table finished 480 of them in a 60.0 s budget; a linear extrapolation puts the full ranking at about 3.4 hours. Per query, the median speed-up over 30 sampled queries was 2,570× (range 16.4× to 67,213×), with identical answers every time.
 <!-- /generated:findings -->
 
 | | |
