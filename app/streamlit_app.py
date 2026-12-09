@@ -29,8 +29,9 @@ from lineagelens.snapshot import SnapshotError, default_snapshot_dir, load_snaps
 
 st.set_page_config(page_title="LineageLens", page_icon=":deciduous_tree:", layout="wide")
 
-RELATION_COLORS = {"finetune": "#4C72B0", "adapter": "#55A868", "quantized": "#C44E52",
-                   "merge": "#8172B2", "unspecified": "#8C8C8C"}
+# Validated categorical palette (fixed order, color follows the entity): see scripts/figstyle.py.
+BLUE, ORANGE, AQUA, YELLOW, GRAY = "#257de0", "#f47230", "#00b894", "#f2a600", "#a0a0a0"
+RELATION_COLORS = {"finetune": BLUE, "quantized": ORANGE, "adapter": AQUA, "merge": YELLOW, "unspecified": GRAY}
 
 
 # ------------------------------------------------------------------ loading
@@ -152,7 +153,7 @@ with tabs[0]:
         st.subheader("Generations (hops from a root)")
         gdf = pd.DataFrame({"generation": [str(g) for g in s.generation_histogram],
                             "models": list(s.generation_histogram.values())})
-        st.altair_chart(alt.Chart(gdf).mark_bar(color="#4C72B0").encode(
+        st.altair_chart(alt.Chart(gdf).mark_bar(color=BLUE).encode(
             x=alt.X("generation:O", sort=None), y=alt.Y("models:Q", scale=alt.Scale(type="symlog")),
             tooltip=["generation", alt.Tooltip("models:Q", format=",")]), use_container_width=True)
     st.subheader(f"Longest derivation chain: {max(len(s.longest_chain) - 1, 0)} hops")
@@ -214,7 +215,7 @@ with tabs[2]:
         if found:
             per_hop = Counter(found.values())
             hdf = pd.DataFrame({"hops": [str(h) for h in sorted(per_hop)], "models": [per_hop[h] for h in sorted(per_hop)]})
-            st.altair_chart(alt.Chart(hdf).mark_bar(color="#55A868").encode(
+            st.altair_chart(alt.Chart(hdf).mark_bar(color=BLUE).encode(
                 x=alt.X("hops:O", sort=None), y="models:Q", tooltip=["hops", alt.Tooltip("models:Q", format=",")]),
                 use_container_width=True)
             ranked = sorted(found, key=lambda k: (found[k], -graph.record(k).downloads, k))
@@ -248,7 +249,7 @@ with tabs[3]:
     long = ldf.melt(id_vars=["model"], value_vars=["distinct reach", "tree count"], var_name="method", value_name="models")
     st.altair_chart(alt.Chart(long).mark_bar().encode(
         y=alt.Y("model:N", sort=list(ldf["model"]), title=None), x=alt.X("models:Q", title="models"),
-        yOffset="method:N", color=alt.Color("method:N", scale=alt.Scale(range=["#4C72B0", "#DD8452"])),
+        yOffset="method:N", color=alt.Color("method:N", scale=alt.Scale(domain=["distinct reach", "tree count"], range=[BLUE, ORANGE])),
         tooltip=["model", "method", alt.Tooltip("models:Q", format=",")]).properties(height=28 * len(ldf) + 40),
         use_container_width=True)
     st.dataframe(ldf, hide_index=True, use_container_width=True)
@@ -284,7 +285,7 @@ with tabs[4]:
             x=alt.X("models:Q", stack="normalize", title="share of listed descendants"),
             color=alt.Color("finding:N", scale=alt.Scale(
                 domain=["same license", "permissive from restricted", "other differs", "no license"],
-                range=["#4C72B0", "#C44E52", "#DD8452", "#BBBBBB"])),
+                range=[BLUE, ORANGE, AQUA, GRAY])),
             tooltip=["root", "finding", alt.Tooltip("models:Q", format=",")]).properties(height=26 * len(ddf) + 40),
             use_container_width=True)
         st.dataframe(ddf, hide_index=True, use_container_width=True)
