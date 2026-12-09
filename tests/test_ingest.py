@@ -152,3 +152,16 @@ def test_restrict_to_families_keeps_other_parents_of_merges():
     assert sub.parents_of("m") == {"x", "y"}
     # an ancestor kept only for context may have descendants outside the scope
     assert sub.reach("r2") == 2 and g.reach("r2") == 3
+
+
+def test_build_graph_same_result_from_list_generator_and_reiterable(api_rows):
+    class Reiterable:
+        def __iter__(self):
+            return iter(api_rows)
+
+    g_list, r_list = build_graph(api_rows)
+    g_gen, r_gen = build_graph(row for row in api_rows)
+    g_re, r_re = build_graph(Reiterable())
+    assert r_list == r_gen == r_re
+    assert sorted(g_list.edges()) == sorted(g_gen.edges()) == sorted(g_re.edges())
+    assert sorted(g_list.records(), key=lambda r: r.key) == sorted(g_re.records(), key=lambda r: r.key)

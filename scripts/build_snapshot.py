@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from lineagelens.crawl import API_URL, EXPAND_FIELDS, iter_raw_rows  # noqa: E402
+from lineagelens.crawl import API_URL, EXPAND_FIELDS, RawRows, iter_raw_rows  # noqa: E402
 from lineagelens.ingest import build_graph, restrict_to_families  # noqa: E402
 from lineagelens.snapshot import write_snapshot  # noqa: E402
 
@@ -43,7 +43,7 @@ def sample_real_rows(raw_dir: Path, out: Path, k: int = 400, seed: int = 507) ->
                 reservoir[j] = row
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8") as fh:
-        for row in sorted(reservoir, key=lambda r: r["id"]):
+        for row in sorted(reservoir, key=lambda r: str(r.get("id") or r.get("modelId") or "")):
             fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
 
 
@@ -51,6 +51,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
     parser.add_argument("--out", type=Path, default=ROOT / "data" / "snapshot")
+    parser.add_argument("--sample-out", type=Path, default=ROOT / "tests" / "fixtures" / "real_rows.jsonl",
+                        help="where to save the verbatim sample of raw rows used by the ingestion tests")
     parser.add_argument("--top-families", type=int, default=None,
                         help="keep only the N listed roots with the largest distinct reach (and their families)")
     args = parser.parse_args()
@@ -63,7 +65,7 @@ def main() -> int:
     if not state.get("finished_at"):
         print("warning: the crawl is not finished; building from the pages fetched so far", file=sys.stderr)
 
-    graph, report = build_graph(iter_raw_rows(args.raw))
+    graph, report = build_graph(RawRows(args.raw))
     scope = "every model on the Hub listing that declares a base model or is declared as one"
     if args.top_families:
         roots = [k for k in graph.root_keys() if graph.record(k).listed]
@@ -88,7 +90,13 @@ def main() -> int:
         "cleaning_report": report.as_dict(),
     }
     write_snapshot(graph, args.out, meta)
-    sample_real_rows(args.raw, ROOT / "tests" / "fixtures" / "real_rows.jsonl")
+    for name in ("models.csv.gz", "edges.csv.gz"):
+        size_mb = (args.out / name).stat().st_size / 1e6
+        print(f"{name}: {size_mb:.1f} MB")
+        if size_mb > 90:
+            print(f"warning: {name} is over 90 MB; GitHub rejects files over 100 MB. "
+                  "Rebuild with --top-families N to keep the largest families only.", file=sys.stderr)
+    sample_real_rows(args.raw, args.sample_out)
     print(json.dumps({"models": len(graph), "edges": graph.num_edges, **report.as_dict()}, indent=2))
     return 0
 

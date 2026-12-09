@@ -121,3 +121,36 @@ def test_token_sent_as_bearer_header():
 
     HubClient(token="hf_test", opener=opener, sleep=lambda s: None, min_interval=0.0).get_page("u")
     assert seen["Authorization"] == "Bearer hf_test"
+
+
+def test_crawl_then_build_snapshot_end_to_end(tmp_path, api_rows, monkeypatch):
+    """fetch -> build_snapshot -> load, offline: the full data pipeline on API-shaped pages."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    from lineagelens.crawl import RawRows
+    from lineagelens.snapshot import load_snapshot
+
+    pages = {f"p{i}": (api_rows[i * 7:(i + 1) * 7], f"p{i + 1}" if (i + 1) * 7 < len(api_rows) else None)
+             for i in range((len(api_rows) + 6) // 7)}
+    fake = FakeHub()
+    fake.pages = pages
+    raw = tmp_path / "raw"
+    crawl_listing(raw, client=make_client(fake, []), log=lambda *_: None)
+    assert sum(1 for _ in RawRows(raw)) == sum(1 for _ in RawRows(raw)) == len(api_rows)
+
+    script = Path(__file__).resolve().parent.parent / "scripts" / "build_snapshot.py"
+    spec = importlib.util.spec_from_file_location("build_snapshot", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    out, sample = tmp_path / "snap", tmp_path / "sample.jsonl"
+    monkeypatch.setattr(sys, "argv", ["build_snapshot.py", "--raw", str(raw), "--out", str(out),
+                                      "--sample-out", str(sample)])
+    assert module.main() == 0
+    graph, meta = load_snapshot(out)
+    assert meta["cleaning_report"]["rows_read"] == len(api_rows)
+    assert meta["source"]["pages"] == len(pages) and meta["source"]["crawl_finished"]
+    assert graph.num_edges == 15 and graph.check_invariants() == []
+    assert sample.exists() and sample.read_text().count("\n") == sum(
+        1 for r in api_rows if any(str(t).startswith("base_model:") for t in r.get("tags", [])))

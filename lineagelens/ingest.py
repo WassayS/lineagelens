@@ -154,32 +154,70 @@ def parse_api_row(row: Mapping[str, object]) -> ParsedModel | None:
     return ParsedModel(record, parents, self_ref, conflict, len(licenses))
 
 
+def _row_identity(row: Mapping[str, object]) -> tuple[str, str] | None:
+    """(canonical key, listed spelling) of a row, or None when it has no usable id."""
+    raw_id = row.get("id") or row.get("modelId")
+    if not isinstance(raw_id, str):
+        return None
+    model_id = raw_id.strip()
+    if not model_id or any(ch.isspace() for ch in model_id):
+        return None
+    return canonical_key(model_id), model_id
+
+
+def _tags(row: Mapping[str, object]) -> list[str]:
+    return [t for t in (row.get("tags") or []) if isinstance(t, str)]  # type: ignore[union-attr]
+
+
 def build_graph(
     rows: Iterable[Mapping[str, object]],
     canonical_namespaces: Iterable[str] = CANONICAL_NAMESPACES,
 ) -> tuple[LineageGraph, CleaningReport]:
-    """Build a clean lineage graph from raw API rows, applying the rules in the module docstring."""
+    """Build a clean lineage graph from raw API rows, applying the rules in the module docstring.
+
+    Makes two passes over ``rows`` (a list, or a re-iterable such as
+    ``crawl.RawRows`` that re-reads the crawl from disk). Pass 1 records every
+    listed id and fully parses only rows that declare a base model; pass 2
+    fetches metadata for the parents those rows point at. Memory therefore
+    grows with the number of models that have lineage, not with the size of
+    the whole Hub listing. A one-shot iterator is materialised first.
+    """
+    if iter(rows) is rows:  # a generator cannot be read twice
+        rows = list(rows)
     report = CleaningReport()
-    listed: dict[str, ParsedModel] = {}
+    listed: set[str] = set()
+    spelled: dict[str, str] = {}          # key -> listed spelling, only where it differs from the key
+    children: dict[str, ParsedModel] = {}  # rows that declare at least one base model
+
     for row in rows:
         report.rows_read += 1
-        parsed = parse_api_row(row)
-        if parsed is None:
+        ident = _row_identity(row)
+        if ident is None:
             report.rows_without_id += 1
             continue
-        key = parsed.record.key
+        key, model_id = ident
         if key in listed:
             report.duplicate_rows += 1
             continue
-        listed[key] = parsed
-        report.self_references += parsed.self_reference
-        report.relation_conflicts += parsed.relation_conflict
-        report.multi_license_models += parsed.n_licenses > 1
+        listed.add(key)
+        if model_id != key:
+            spelled[key] = model_id
+        tags = _tags(row)
+        if any(t.startswith("base_model:") for t in tags):
+            parsed = parse_api_row(row)
+            assert parsed is not None  # the id was validated above
+            children[key] = parsed
+            report.self_references += parsed.self_reference
+            report.relation_conflicts += parsed.relation_conflict
+            report.multi_license_models += parsed.n_licenses > 1
+        else:
+            n_licenses = sum(1 for t in tags if t.startswith("license:") and t[len("license:"):].strip())
+            report.multi_license_models += n_licenses > 1
 
     namespaces = {ns.lower() for ns in canonical_namespaces}
 
     def resolve_alias(bare: str) -> str | None:
-        hits = [f"{ns}/{bare}" for ns in namespaces if f"{ns}/{bare}" in listed]
+        hits = [f"{ns}/{bare}" for ns in sorted(namespaces) if f"{ns}/{bare}" in listed]
         if len(hits) == 1:
             return hits[0]
         if len(hits) > 1:
@@ -189,11 +227,11 @@ def build_graph(
     # Resolve every declared edge to (parent_key, child_key, relation).
     edges: list[tuple[str, str, Relation]] = []
     placeholder_ids: dict[str, str] = {}
-    for child_key, parsed in listed.items():
+    for child_key, parsed in children.items():
         for pkey, (written, relation) in parsed.parents.items():
             report.declared_edges += 1
             if pkey in listed:
-                if listed[pkey].record.model_id == written:
+                if spelled.get(pkey, pkey) == written:
                     report.edges_exact_match += 1
                 else:
                     report.edges_case_normalized += 1
@@ -214,13 +252,27 @@ def build_graph(
     for p, c, _ in edges:
         involved.add(p)
         involved.add(c)
+    involved_listed = involved & listed
+
+    # Pass 2: metadata for listed parents that declare no base model themselves.
+    records: dict[str, ModelRecord] = {k: children[k].record for k in involved_listed if k in children}
+    wanted = involved_listed - records.keys()
+    if wanted:
+        seen: set[str] = set()
+        for row in rows:
+            ident = _row_identity(row)
+            if ident is None or ident[0] in seen:
+                continue
+            seen.add(ident[0])
+            if ident[0] in wanted:
+                parsed = parse_api_row(row)
+                assert parsed is not None
+                records[ident[0]] = parsed.record
 
     graph = LineageGraph()
-    for key, parsed in listed.items():
-        if key in involved:
-            graph.add_model(parsed.record)
-        else:
-            report.isolated_models += 1
+    for key in sorted(involved_listed):
+        graph.add_model(records[key])
+    report.isolated_models = len(listed) - len(involved_listed)
     for key, written in placeholder_ids.items():
         graph.add_model(ModelRecord.placeholder(written))
     report.placeholders = len(placeholder_ids)

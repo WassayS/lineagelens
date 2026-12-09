@@ -3,3 +3,4 @@
 streamlit>=1.32
 matplotlib>=3.7
 pytest>=7.4
+certifi            # CA certificates for the crawler on macOS python.org builds

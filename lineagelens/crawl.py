@@ -21,6 +21,7 @@ import gzip
 import json
 import os
 import re
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -60,11 +61,33 @@ class Response:
 Opener = Callable[[str, dict[str, str]], Response]
 
 
+_SSL_CONTEXT: ssl.SSLContext | None = None
+
+
+def ssl_context() -> ssl.SSLContext:
+    """TLS settings: $SSL_CERT_FILE if set, else certifi's bundle if installed, else the system's.
+
+    The certifi fallback matters on macOS, where a python.org build of Python
+    has no CA certificates until "Install Certificates.command" is run.
+    """
+    global _SSL_CONTEXT
+    if _SSL_CONTEXT is None:
+        cafile = os.environ.get("SSL_CERT_FILE")
+        if not cafile:
+            try:
+                import certifi
+                cafile = certifi.where()
+            except ImportError:
+                cafile = None
+        _SSL_CONTEXT = ssl.create_default_context(cafile=cafile)
+    return _SSL_CONTEXT
+
+
 def urllib_opener(url: str, headers: dict[str, str]) -> Response:
     """Default HTTP GET using the standard library (respects HTTPS_PROXY)."""
     request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=120) as resp:
+        with urllib.request.urlopen(request, timeout=120, context=ssl_context()) as resp:
             return Response(resp.status, resp.read(), {k.lower(): v for k, v in resp.headers.items()})
     except urllib.error.HTTPError as err:
         body = err.read() if hasattr(err, "read") else b""
@@ -191,3 +214,17 @@ def iter_raw_rows(raw_dir: str | Path) -> Iterator[dict]:
             for line in fh:
                 if line.strip():
                     yield json.loads(line)
+
+
+class RawRows:
+    """Re-iterable view of a crawl directory: every iteration re-reads the pages from disk.
+
+    Lets ``ingest.build_graph`` make two passes over millions of rows without
+    holding them all in memory.
+    """
+
+    def __init__(self, raw_dir: str | Path) -> None:
+        self.raw_dir = Path(raw_dir)
+
+    def __iter__(self) -> Iterator[dict]:
+        return iter_raw_rows(self.raw_dir)
