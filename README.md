@@ -29,6 +29,12 @@ Every command first loads the snapshot of about a million models, which takes ro
 
 The `lineagelens` package itself uses only the standard library. `requirements.txt` adds Streamlit (interface), matplotlib (figures), pytest (tests) and certifi (TLS certificates for the crawler on macOS).
 
+## Screenshots
+
+| Overview | Reach leaderboard | Model explorer |
+|---|---|---|
+| ![Overview tab](docs/screenshots/overview.png) | ![Reach leaderboard tab](docs/screenshots/leaderboard.png) | ![Model explorer tab](docs/screenshots/explorer.png) |
+
 ## Ways to explore the data
 
 | Question | Command line | Streamlit tab |
