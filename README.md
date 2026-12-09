@@ -11,21 +11,23 @@ SI 507 capstone project by Wassay Sajjad. The contract is in **[SPEC.md](SPEC.md
 
 ## Quick start
 
-Requires Python 3.10 or newer. The real data snapshot is committed in `data/snapshot/`, so no download is needed.
+Requires Python 3.10 or newer. The real data snapshot (about a million models, 32 MB) is committed in `data/snapshot/`, so no download is needed.
 
 ```bash
-git clone <this repository URL> lineagelens
+git clone https://github.com/WassayS/lineagelens.git
 cd lineagelens
 python3 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-pytest                               # run the test suite
+pytest                               # run the test suite (170 tests, under a minute)
 python -m lineagelens stats          # command-line interface
 streamlit run app/streamlit_app.py   # web interface, opens http://localhost:8501
 ```
 
-The `lineagelens` package itself uses only the standard library. `requirements.txt` adds Streamlit (interface), matplotlib (figures) and pytest (tests).
+Every command first loads the snapshot of about a million models, which takes roughly 5–15 seconds depending on the machine. The app's first page load also computes whole-graph statistics (20–40 seconds); after that, every interaction is cached and fast.
+
+The `lineagelens` package itself uses only the standard library. `requirements.txt` adds Streamlit (interface), matplotlib (figures), pytest (tests) and certifi (TLS certificates for the crawler on macOS).
 
 ## Ways to explore the data
 
@@ -36,7 +38,7 @@ The `lineagelens` package itself uses only the standard library. `requirements.t
 | One model: metadata, parents, roots, license check | `python -m lineagelens info meta-llama/Llama-3.1-8B-Instruct` | Model explorer |
 | Everything derived from a model within *k* hops (BFS) | `python -m lineagelens descendants meta-llama/Llama-3.1-8B --hops 2 --relation quantized` | Descendants (BFS) |
 | Base models ranked by distinct reach vs tree-style count | `python -m lineagelens leaderboard --top 15 --roots-only` | Reach leaderboard |
-| Nearest common ancestor of two models | `python -m lineagelens relate <model A> <model B>` | Relate two models |
+| Nearest common ancestor of two models | `python -m lineagelens relate NousResearch/Hermes-3-Llama-3.1-8B dphn/Dolphin3.0-Llama3.1-8B` | Relate two models |
 | License drift from roots to descendants | `python -m lineagelens licenses --top 15` | License drift |
 | Cleaning report, cycles, missing parents | `python -m lineagelens quality` | Data quality |
 
@@ -109,7 +111,7 @@ All numbers above are generated. `scripts/analyze.py` and `scripts/benchmark.py`
 
 ## Tests
 
-`pytest` runs about 170 tests in a few seconds. Highlights:
+`pytest` runs 170 tests (doctests included) in under a minute, most of it spent loading the real snapshot once for the falsification tests. Highlights:
 
 - **Discriminating tests** (`tests/test_mutants.py`). Five plausible broken implementations must each be caught:
   - depth-limited DFS that misses models within *k* hops;
@@ -119,7 +121,7 @@ All numbers above are generated. `scripts/analyze.py` and `scripts/benchmark.py`
   - BFS without a visited set, which loops forever on cyclic metadata.
 - **Independent oracles** (`tests/test_baseline.py`). Three implementations that share no code must agree on random merge-heavy graphs. A property test proves the tree-style count equals the number of derivation *paths*.
 - **Complexity, tested without a clock** (`tests/test_complexity.py`). Operation counts show a graph query's cost does not change when 10,000 unrelated edges are added, while the flat table's cost grows linearly.
-- **The falsification line** (`tests/test_falsification.py`). Checks the committed real snapshot against an oracle that reads `edges.csv.gz` with nothing but the `csv` module.
+- **The falsification line** (`tests/test_falsification.py`). Checks the committed real snapshot against an oracle that reads `edges.csv.gz` with nothing but the `csv` module. Running it on real data also caught a failure the design had not anticipated: the tree-style alternative *under*-counts families that reach a cycle in the metadata. That case now has its own test, and SPEC.md documents it.
 - **Ingestion, snapshots, crawler, CLI and app.** Every cleaning rule is counted. Snapshots are byte-identical on rebuild, and corrupted files are rejected. The crawler's pagination, resume and rate-limit retries are tested against a fake server. Every CLI command is run, and the Streamlit app is rendered headlessly with `streamlit.testing`.
 
 ## Rebuilding the data (optional)
