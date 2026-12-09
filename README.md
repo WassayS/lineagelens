@@ -7,7 +7,7 @@
 - Do derivatives keep their base model's license, or do they relabel a restricted license as a permissive one?
 - How clean is the self-reported lineage metadata (cycles, missing parents)?
 
-SI 507 capstone project by Wassay Sajjad. The contract is in **[SPEC.md](SPEC.md)**, and the build log of all AI assistance is in **[AI_LOG.md](AI_LOG.md)**.
+SI 507 capstone project by Wassay Sajjad. The contract is in **[SPEC.md](SPEC.md)**; AI use is documented in **[AI_LOG.md](AI_LOG.md)**.
 
 ## Quick start
 
@@ -122,4 +122,4 @@ SPEC.md  AI_LOG.md
 - **Data.** Model metadata comes from the public Hugging Face Hub API (see the Hub's terms of service). Lineage is what model cards *declare*; LineageLens does not verify it against model weights.
 - **License comparison.** The license comparison compares declared license identifiers. It is not legal advice.
 - **Code license.** MIT ([LICENSE](LICENSE)).
-- **Related work.** A November 2026 preprint by Akil Hassane, *"Who Seeds Open AI? A Census of 3.27 Million Hugging Face Models"* (code at github.com/akilhassane/open-model-lineage), builds a similar family tree from the same `base_model` tags to study which organizations and countries seed the ecosystem. LineageLens was built independently; that repository's graph-building script was read only to confirm the format of the Hub's `base_model:` tags (logged in AI_LOG.md). LineageLens focuses on a different question: which data structure and algorithm give correct, efficient answers. Distinct reach vs path counting, *k*-hop correctness, cycle handling and license drift per family are where it differs.
+- **Related work.** A November 2026 preprint by Akil Hassane, *"Who Seeds Open AI? A Census of 3.27 Million Hugging Face Models"* (code at github.com/akilhassane/open-model-lineage), builds a similar family tree from the same `base_model` tags to study which organizations and countries seed the ecosystem. LineageLens was built independently; that repository's graph-building script was read only to confirm the format of the Hub's `base_model:` tags. LineageLens focuses on a different question: which data structure and algorithm give correct, efficient answers. Distinct reach vs path counting, *k*-hop correctness, cycle handling and license drift per family are where it differs.
