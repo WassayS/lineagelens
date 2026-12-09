@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lineagelens"
+version = "1.0.0"
+description = "A lineage graph of open AI models on the Hugging Face Hub (SI 507 capstone)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Wassay Sajjad" }]
+dependencies = []
+
+[project.optional-dependencies]
+app = ["streamlit>=1.32", "matplotlib>=3.7"]
+test = ["pytest>=7.4"]
+
+[project.scripts]
+lineagelens = "lineagelens.cli:main"
+
+[tool.setuptools]
+packages = ["lineagelens"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,5 @@
+# The lineagelens package itself (graph, ingestion, crawler, CLI) uses only the
+# Python standard library. These are for the interface, the figures and the tests.
+streamlit>=1.32
+matplotlib>=3.7
+pytest>=7.4

@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Raw crawl pages (hundreds of MB); the cleaned snapshot in data/snapshot is committed
+data/raw/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Streamlit local state
+.streamlit/secrets.toml
