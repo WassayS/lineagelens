@@ -230,3 +230,27 @@ def build_graph(
     report.models_in_graph = len(graph)
     report.edges_in_graph = graph.num_edges
     return graph, report
+
+
+def restrict_to_families(graph: LineageGraph, roots: Iterable[str]) -> LineageGraph:
+    """The sub-graph needed to answer every question about the given families exactly.
+
+    Keeps every descendant of each root (the *family*), every ancestor of a
+    kept model (so a merge child's other parents stay visible), and every edge
+    among kept models. Reach, k-hop and ancestry queries inside a family give
+    the same answers as on the full graph, because a descendant of a family
+    member is itself a family member.
+    """
+    keep: set[str] = set()
+    for root in roots:
+        key = graph.key_of(root)
+        keep.add(key)
+        keep.update(graph.descendants(key))
+    for key in list(keep):
+        keep.update(graph.ancestors(key))
+    sub = LineageGraph()
+    for key in keep:
+        sub.add_model(graph.record(key))
+    for p, c, rel in graph.induced_edges(keep):
+        sub.add_edge(p, c, rel)
+    return sub

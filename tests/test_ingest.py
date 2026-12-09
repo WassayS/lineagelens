@@ -132,3 +132,23 @@ def test_real_rows_sample_satisfies_contract():
                 parent = tag.split(":")[-1]
                 if parent.lower() != row["id"].lower() and parent in graph:
                     assert graph.key_of(parent) in graph.parents_of(row["id"])
+
+
+def test_restrict_to_families_keeps_exact_answers_inside_the_family(fixture_graph):
+    from lineagelens.ingest import restrict_to_families
+    sub = restrict_to_families(fixture_graph, ["meta-llama/Llama-3.1-8B"])
+    assert len(sub) == 9 and sub.num_edges == 9 and sub.check_invariants() == []
+    for key in sub.keys():
+        assert sub.descendants(key) == fixture_graph.descendants(key)
+        assert sub.ancestors(key) == fixture_graph.ancestors(key)
+
+
+def test_restrict_to_families_keeps_other_parents_of_merges():
+    from lineagelens.ingest import restrict_to_families
+    from .conftest import make_graph
+    g = make_graph([("r1", "x"), ("r2", "y"), ("x", "m"), ("y", "m"), ("r2", "z")])
+    sub = restrict_to_families(g, ["r1"])
+    assert set(sub.keys()) == {"r1", "x", "m", "y", "r2"}
+    assert sub.parents_of("m") == {"x", "y"}
+    # an ancestor kept only for context may have descendants outside the scope
+    assert sub.reach("r2") == 2 and g.reach("r2") == 3
