@@ -74,8 +74,13 @@ def search(path: str, query: str) -> list[str]:
 def comparison(path: str) -> tuple[str, analysis.InflationSummary]:
     graph, _ = load(path)
     reach, tree = reach_tables(path)
-    top = analysis.leaderboard(graph, top=1, reach=reach, tree=tree)
-    return (top[0].model_id if top else ""), analysis.inflation_summary(reach, tree)
+    # Start the pickers on a well-known base model when the snapshot has it.
+    if "meta-llama/llama-3.1-8b" in graph:
+        default = graph.record("meta-llama/Llama-3.1-8B").model_id
+    else:
+        top = analysis.leaderboard(graph, top=1, reach=reach, tree=tree)
+        default = top[0].model_id if top else ""
+    return default, analysis.inflation_summary(reach, tree)
 
 
 snapshot_path = str(default_snapshot_dir())
@@ -115,7 +120,7 @@ def model_picker(label: str, key: str, default: str) -> str | None:
 
 def lineage_dot(nodes: list[str], focus: str | None = None) -> str:
     """DOT source for the sub-graph induced by ``nodes``, edges colored by relation."""
-    lines = ['digraph G {', 'rankdir=TB; bgcolor="transparent";',
+    lines = ['digraph G {', 'rankdir=LR; bgcolor="transparent";',
              'node [shape=box, style="rounded,filled", fillcolor="#F4F4F6", fontname="Helvetica", fontsize=10];',
              'edge [fontname="Helvetica", fontsize=8];']
     for k in nodes:
@@ -139,7 +144,8 @@ with st.sidebar:
     src = meta.get("source", {})
     st.markdown(f"**Snapshot**  \n{meta.get('description', '')}")
     if src:
-        st.markdown(f"Crawled {src.get('crawl_started', '?')[:10]} from `{src.get('endpoint', '')}`")
+        crawl_date = (src.get("crawl_finished") or src.get("crawl_started") or "?")[:10]
+        st.markdown(f"Crawled {crawl_date} from the Hugging Face Hub API")
     st.markdown(f"**Scope:** {meta.get('scope', 'n/a')}")
     st.metric("Models in graph", f"{len(graph):,}")
     st.metric("Lineage edges", f"{graph.num_edges:,}")
@@ -170,11 +176,16 @@ with tabs[0]:
             tooltip=["relation", alt.Tooltip("edges:Q", format=",")]), width="stretch")
     with right:
         st.subheader("Generations (hops from a root)")
-        gdf = pd.DataFrame({"generation": [str(g) for g in s.generation_histogram],
-                            "models": list(s.generation_histogram.values())})
+        hist = s.generation_histogram
+        labels = [str(g) for g in hist if g < 10] + ["10+"]
+        values = [v for g, v in hist.items() if g < 10] + [sum(v for g, v in hist.items() if g >= 10)]
+        gdf = pd.DataFrame({"generation": labels, "models": values})
         st.altair_chart(alt.Chart(gdf).mark_bar(color=BLUE).encode(
-            x=alt.X("generation:O", sort=None), y=alt.Y("models:Q", scale=alt.Scale(type="symlog")),
+            x=alt.X("generation:O", sort=None),
+            y=alt.Y("models:Q", title="models (log scale)", scale=alt.Scale(type="log", domainMin=1)),
+            y2=alt.datum(1),
             tooltip=["generation", alt.Tooltip("models:Q", format=",")]), width="stretch")
+        st.caption(f"Deepest generation: {max(hist)}. Each model is placed at its shortest distance from a root.")
     st.subheader(f"Longest derivation chain: {max(len(s.longest_chain) - 1, 0)} hops")
     st.write(" → ".join(f"`{name(k)}`" for k in s.longest_chain))
 
@@ -198,7 +209,9 @@ with tabs[1]:
                            "(deleted, private, renamed or mistyped).")
             kids = graph.children_of(key)
             st.metric("Distinct descendants", f"{reach.get(key, 0):,}")
-            st.write("Direct children by relation:", dict(Counter(r.value for r in kids.values())) or "none")
+            by_rel = Counter(r.value for r in kids.values())
+            st.markdown("**Direct children by relation:** " + (", ".join(
+                f"{rel} {count:,}" for rel, count in by_rel.most_common()) or "none"))
             parents = sorted(graph.parents_of(key))
             st.markdown("**Parents:** " + (", ".join(f"`{name(p)}` ({graph.relation(p, key).value})"
                                                      for p in parents) or "none (this is a root)"))
@@ -210,8 +223,8 @@ with tabs[1]:
         with c2:
             ancestors = list(graph.ancestors(key))
             children = sorted(graph.children_of(key), key=lambda k: -graph.record(k).downloads)[:12]
-            st.markdown(f"**Lineage:** all {len(ancestors)} ancestors and the "
-                        f"{len(children)} most-downloaded children")
+            st.markdown(f"**Lineage:** {f'all {len(ancestors)} ancestors' if ancestors else 'a root model'} "
+                        f"and its {len(children)} most-downloaded children")
             st.graphviz_chart(lineage_dot([key] + ancestors + children, focus=key))
             for r in sorted(graph.roots_of(key) - {key}):
                 path = graph.lineage_path(r, key) or []
@@ -268,8 +281,10 @@ with tabs[3]:
                          "tree count error": analysis.format_count(r.count_error),
                          "direct children": r.direct_children, "license": r.license or ""} for r in rows])
     long = ldf.melt(id_vars=["model"], value_vars=["distinct reach", "tree count"], var_name="method", value_name="models")
-    st.altair_chart(alt.Chart(long).mark_bar().encode(
-        y=alt.Y("model:N", sort=list(ldf["model"]), title=None), x=alt.X("models:Q", title="models (log scale)", scale=alt.Scale(type="log")),
+    st.altair_chart(alt.Chart(long.dropna()).mark_bar().encode(
+        y=alt.Y("model:N", sort=list(ldf["model"]), title=None, axis=alt.Axis(labelLimit=320)),
+        x=alt.X("models:Q", title="models (log scale)", scale=alt.Scale(type="log", domainMin=100)),
+        x2=alt.datum(100),
         yOffset="method:N", color=alt.Color("method:N", scale=alt.Scale(domain=["distinct reach", "tree count"], range=[BLUE, ORANGE])),
         tooltip=["model", "method", alt.Tooltip("models:Q", format=".3~s")]).properties(height=28 * len(ldf) + 40),
         width="stretch")
