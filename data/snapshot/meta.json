@@ -1,0 +1,48 @@
+{
+  "cleaning_report": {
+    "alias_ambiguous": 0,
+    "alias_resolved": 476,
+    "dangling_edges": 21463,
+    "declared_edges": 1005728,
+    "duplicate_rows": 11,
+    "edges_case_normalized": 2396,
+    "edges_exact_match": 981393,
+    "edges_in_graph": 1005255,
+    "isolated_models": 2298113,
+    "models_in_graph": 1019033,
+    "multi_license_models": 536,
+    "placeholders": 5331,
+    "relation_conflicts": 684,
+    "rows_read": 3311826,
+    "rows_without_id": 0,
+    "self_references": 2189
+  },
+  "counts": {
+    "edges": 1005255,
+    "models": 1019033
+  },
+  "description": "Hugging Face Hub model lineage (base_model tags)",
+  "format_version": 1,
+  "scope": "every model on the Hub listing that declares a base model or is declared as one",
+  "sha256": {
+    "edges.csv.gz": "2af0c1fc0c1c8aea949a588c7378f32bb4a500f28865ca0311c0c25bafc67a85",
+    "models.csv.gz": "b7d97d85e558d69447b55a8c187e4786369f0871983bde9ed9cc35c9ae6e0413"
+  },
+  "source": {
+    "crawl_finished": "2026-12-09T05:04:32Z",
+    "crawl_started": "2026-12-09T04:30:53Z",
+    "endpoint": "https://huggingface.co/api/models",
+    "expand": [
+      "author",
+      "createdAt",
+      "downloads",
+      "likes",
+      "pipeline_tag",
+      "library_name",
+      "tags"
+    ],
+    "pages": 3312,
+    "rows": 3311826,
+    "terms": "Public model metadata from the Hugging Face Hub API; see https://huggingface.co/terms-of-service"
+  }
+}
